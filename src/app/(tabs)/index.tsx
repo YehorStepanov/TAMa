@@ -2,19 +2,19 @@ import { useState } from 'react';
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { AppButton } from '@/components/AppButton';
-import { CardAction } from '@/components/CardAction';
 import { EventCard } from '@/components/EventCard';
 import { FadeInView } from '@/components/FadeInView';
 import { MemoryCard } from '@/components/MemoryCard';
 import { Screen, useTabSpace } from '@/components/Screen';
 import { ServerStatus } from '@/components/ServerStatus';
 import { StatChips } from '@/components/StatChips';
+import { SwipeRow } from '@/components/SwipeRow';
 import { useEvents } from '@/context/EventsContext';
-import { photoStatus } from '@/data/events';
+import { photoDeadline, photoStatus } from '@/data/events';
 import { longDate, monthName } from '@/lib/format';
-import { colors, sizes, r } from '@/theme';
+import { colors, r, sizes } from '@/theme';
 
-type View_ = 'upcoming' | 'calendar' | 'past';
+type Tab = 'events' | 'calendar';
 const WEEK = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const key = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
@@ -27,45 +27,45 @@ function buildMonth(year: number, month: number): (Date | null)[][] {
   return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 }
 
+function parseKey(k: string): Date {
+  const [y, m, d] = k.split('-').map(Number);
+  return new Date(y, m, d);
+}
+
 function openEvent(id: string) {
   router.push({ pathname: '/mission', params: { id } });
 }
-
-function Stat({ emoji, value, label }: { emoji: string; value: number; label: string }) {
-  return (
-    <View style={styles.stat}>
-      <Text style={styles.statEmoji}>{emoji}</Text>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
-  );
+function openMemory(id: string) {
+  router.push({ pathname: '/memory', params: { id } });
 }
 
-// My events: i tuoi eventi in arrivo, il calendario del mese e il tuo passato (sfide fatte ed eventi persi).
+// My events: cosa devi fare adesso (oggi, foto ancora da inviare, prossimi eventi) e il calendario dei ricordi.
 export default function MyEventsScreen() {
-  const { allEvents, myEvents, calendarEvents, attendedEvents, isOnMyPage, isCompleted, addToMyPage, removeFromMyPage, loading, error, refresh, refreshing, points, streak, reactionsReceived } = useEvents();
+  const { allEvents, myEvents, attendedEvents, photoFor, isCompleted, removeFromMyPage, loading, error, refresh, refreshing } = useEvents();
   const tabSpace = useTabSpace();
-  const [view, setView] = useState<View_>('upcoming');
+  const [tab, setTab] = useState<Tab>('events');
   const today = new Date();
   const [month, setMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [selected, setSelected] = useState(key(today));
-  const now = Date.now();
 
+  const now = Date.now();
+  const dayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const dayEnd = dayStart + 24 * 60 * 60 * 1000;
   const noData = allEvents.length === 0 && (loading || error);
 
-  // ---- In arrivo: in corso, in arrivo e appena finiti (a parte, con la foto ancora da inviare) ----
-  const nowOn = myEvents.filter((e) => e.startsAt.getTime() <= now && e.endsAt.getTime() >= now);
-  const comingUp = myEvents.filter((e) => e.startsAt.getTime() > now);
-  const justEnded = myEvents.filter((e) => e.endsAt.getTime() < now).sort((a, b) => b.endsAt.getTime() - a.endsAt.getTime());
+  // ---- Events ----
+  // Oggi (compresi quelli in corso, anche di più giorni), foto ancora da inviare (eventi finiti), e i prossimi giorni.
+  const todayList = myEvents.filter((e) => (e.startsAt.getTime() >= dayStart && e.startsAt.getTime() < dayEnd) || (e.startsAt.getTime() <= now && e.endsAt.getTime() >= now));
+  const toSend = myEvents.filter((e) => e.endsAt.getTime() < now && !isCompleted(e.id) && photoStatus(e) === 'open' && !todayList.includes(e)).sort((a, b) => b.endsAt.getTime() - a.endsAt.getTime());
+  const comingUp = myEvents.filter((e) => e.startsAt.getTime() >= dayEnd);
+  const nothing = todayList.length + toSend.length + comingUp.length === 0;
+  const removeAction = (id: string) => ({ label: 'Remove', icon: 'trash-outline' as const, color: colors.danger, onTrigger: () => removeFromMyPage(id) });
 
-  // ---- Calendario: tutti gli eventi del mese (i tuoi hanno il ✓) ----
-  const byDay = new Map<string, typeof allEvents>();
-  allEvents.forEach((e) => byDay.set(key(e.startsAt), [...(byDay.get(key(e.startsAt)) ?? []), e]));
+  // ---- Calendar: solo gli eventi a cui sei stato (con la foto inviata) ----
+  const byDay = new Map<string, typeof attendedEvents>();
+  attendedEvents.forEach((e) => byDay.set(key(e.startsAt), [...(byDay.get(key(e.startsAt)) ?? []), e]));
   const dayEvents = byDay.get(selected) ?? [];
   const shift = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
-
-  // ---- Passato ----
-  const missed = calendarEvents.filter((e) => e.endsAt.getTime() < now && !isCompleted(e.id) && isOnMyPage(e.id)).sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
 
   return (
     <Screen>
@@ -74,9 +74,9 @@ export default function MyEventsScreen() {
         <StatChips />
       </View>
       <View style={styles.modes}>
-        {(['upcoming', 'calendar', 'past'] as View_[]).map((m) => (
-          <Pressable key={m} accessibilityRole="button" accessibilityState={{ selected: view === m }} onPress={() => setView(m)} style={[styles.modeBtn, view === m && styles.modeActive]}>
-            <Text style={[styles.modeText, view === m && styles.modeTextActive]}>{m === 'upcoming' ? 'Upcoming' : m === 'calendar' ? 'Calendar' : 'Past'}</Text>
+        {(['events', 'calendar'] as Tab[]).map((m) => (
+          <Pressable key={m} accessibilityRole="button" accessibilityState={{ selected: tab === m }} onPress={() => setTab(m)} style={[styles.modeBtn, tab === m && styles.modeActive]}>
+            <Text style={[styles.modeText, tab === m && styles.modeTextActive]}>{m === 'events' ? 'Events' : 'Calendar'}</Text>
           </Pressable>
         ))}
       </View>
@@ -87,9 +87,9 @@ export default function MyEventsScreen() {
         showsVerticalScrollIndicator={false}>
         {noData ? (
           <ServerStatus variant="list" />
-        ) : view === 'upcoming' ? (
+        ) : tab === 'events' ? (
           <>
-            {myEvents.length === 0 && (
+            {nothing && (
               <View style={styles.empty}>
                 <Text style={styles.emptyTitle}>Nothing here yet</Text>
                 <Text style={styles.emptyText}>Swipe right on the events you like in Discover and they'll show up here.</Text>
@@ -98,38 +98,46 @@ export default function MyEventsScreen() {
                 </View>
               </View>
             )}
-            {nowOn.length > 0 && <Text style={styles.label}>HAPPENING NOW</Text>}
-            {nowOn.map((e, i) => (
+
+            {todayList.length + toSend.length + comingUp.length > 0 && <Text style={styles.tip}>Tip: swipe an event left to remove it.</Text>}
+
+            {todayList.length > 0 && <Text style={styles.label}>TODAY</Text>}
+            {todayList.map((e, i) => {
+              const live = e.startsAt.getTime() <= now && e.endsAt.getTime() >= now;
+              return (
+                <FadeInView key={e.id} index={i}>
+                  <SwipeRow swipeLeft={removeAction(e.id)}>
+                    <EventCard
+                      event={e}
+                      showDay
+                      note={isCompleted(e.id) ? '✓ Done · tap to see' : live ? '● On now · Take the challenge' : undefined}
+                      noteTone={isCompleted(e.id) ? 'done' : 'live'}
+                      onPress={() => (isCompleted(e.id) ? openMemory(e.id) : openEvent(e.id))}
+                    />
+                  </SwipeRow>
+                </FadeInView>
+              );
+            })}
+
+            {toSend.length > 0 && <Text style={[styles.label, todayList.length > 0 && { marginTop: 8 }]}>YOU CAN STILL SEND YOUR PHOTO</Text>}
+            {toSend.map((e, i) => (
               <FadeInView key={e.id} index={i}>
-                <EventCard
-                  event={e}
-                  showDay
-                  note={isCompleted(e.id) ? "Done ✓ Tap to see everyone's photos" : 'On now · take the challenge!'}
-                  onPress={() => (isCompleted(e.id) ? router.push({ pathname: '/instants', params: { id: e.id } }) : openEvent(e.id))}
-                  right={<CardAction tone="remove" label={`Remove ${e.title} from my events`} onPress={() => removeFromMyPage(e.id)} />}
-                />
+                <SwipeRow swipeLeft={removeAction(e.id)}>
+                  <EventCard event={e} showDay note={`📷 Send by ${photoDeadline(e)}`} noteTone="todo" onPress={() => openEvent(e.id)} />
+                </SwipeRow>
               </FadeInView>
             ))}
-            {comingUp.length > 0 && <Text style={[styles.label, nowOn.length > 0 && { marginTop: 8 }]}>COMING UP</Text>}
+
+            {comingUp.length > 0 && <Text style={[styles.label, (todayList.length > 0 || toSend.length > 0) && { marginTop: 8 }]}>COMING UP</Text>}
             {comingUp.map((e, i) => (
               <FadeInView key={e.id} index={i}>
-                <EventCard event={e} showDay onPress={() => openEvent(e.id)} right={<CardAction tone="remove" label={`Remove ${e.title} from my events`} onPress={() => removeFromMyPage(e.id)} />} />
-              </FadeInView>
-            ))}
-            {justEnded.length > 0 && <Text style={[styles.label, { marginTop: 8 }]}>JUST ENDED</Text>}
-            {justEnded.map((e, i) => (
-              <FadeInView key={e.id} index={i}>
-                <EventCard
-                  event={e}
-                  showDay
-                  note={isCompleted(e.id) ? "Done ✓ Tap to see everyone's photos" : photoStatus(e) === 'open' ? 'Ended · you can still send your photo' : 'Photo window closed'}
-                  onPress={() => (isCompleted(e.id) ? router.push({ pathname: '/instants', params: { id: e.id } }) : openEvent(e.id))}
-                  right={<CardAction tone="remove" label={`Remove ${e.title} from my events`} onPress={() => removeFromMyPage(e.id)} />}
-                />
+                <SwipeRow swipeLeft={removeAction(e.id)}>
+                  <EventCard event={e} showDay onPress={() => openEvent(e.id)} />
+                </SwipeRow>
               </FadeInView>
             ))}
           </>
-        ) : view === 'calendar' ? (
+        ) : (
           <>
             <View style={styles.monthRow}>
               <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => shift(-1)} style={styles.arrow}>
@@ -154,8 +162,7 @@ export default function MyEventsScreen() {
                     if (!d) return <View key={di} style={styles.cell} />;
                     const k = key(d);
                     const events = byDay.get(k) ?? [];
-                    const cover = events.find((e) => e.coverUrl)?.coverUrl;
-                    const mine = events.some((e) => isOnMyPage(e.id) || isCompleted(e.id));
+                    const thumb = events[0] ? photoFor(events[0].id)?.thumb : undefined;
                     const isToday = k === key(today);
                     const isSel = k === selected;
                     return (
@@ -165,79 +172,28 @@ export default function MyEventsScreen() {
                         accessibilityLabel={`${longDate(d)}${events.length ? `, ${events.length} events` : ''}`}
                         onPress={() => setSelected(k)}
                         style={[styles.cell, styles.cellBox, events.length > 0 && styles.cellEvents, isToday && styles.cellToday, isSel && styles.cellSelected]}>
-                        {cover ? <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-                        <Text style={[styles.cellText, cover ? styles.cellTextOnImage : null]}>{d.getDate()}</Text>
-                        {mine && <Text style={styles.cellTick}>✓</Text>}
+                        {thumb ? <Image source={{ uri: thumb }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+                        <Text style={[styles.cellText, thumb ? styles.cellTextOnImage : null]}>{d.getDate()}</Text>
                       </Pressable>
                     );
                   })}
                 </View>
               ))}
             </View>
+
             <Text style={styles.subtitle}>{longDate(parseKey(selected))}</Text>
             {dayEvents.length === 0 ? (
               <View style={styles.empty}>
-                <Text style={styles.emptyText}>No events on this day.</Text>
+                <Text style={styles.emptyText}>{attendedEvents.length === 0 ? "The events you've been to will show up here, with your photo." : 'No events you went to on this day.'}</Text>
               </View>
             ) : (
-              dayEvents.map((e) =>
-                isCompleted(e.id) ? (
-                  <MemoryCard key={e.id} event={e} onPress={() => router.push({ pathname: '/memory', params: { id: e.id } })} />
-                ) : (
-                  <EventCard
-                    key={e.id}
-                    event={e}
-                    onPress={() => openEvent(e.id)}
-                    right={
-                      isOnMyPage(e.id) ? (
-                        <CardAction tone="remove" label={`Remove ${e.title} from my events`} onPress={() => removeFromMyPage(e.id)} />
-                      ) : (
-                        <CardAction tone="add" label={`Add ${e.title} to my events`} onPress={() => addToMyPage(e.id)} />
-                      )
-                    }
-                  />
-                ),
-              )
-            )}
-          </>
-        ) : (
-          <>
-            <View style={styles.stats}>
-              <Stat emoji="⭐" value={points} label="points" />
-              <Stat emoji="🔥" value={streak} label={streak === 1 ? 'week' : 'weeks'} />
-              <Stat emoji="🎯" value={attendedEvents.length} label="challenges" />
-              <Stat emoji="❤️" value={reactionsReceived} label="reactions" />
-            </View>
-            <Text style={styles.hint}>Each challenge earns points, and every reaction on your photos gives you 5 more. Do at least one challenge a week to keep your streak going.</Text>
-
-            <Text style={styles.label}>YOUR CHALLENGES</Text>
-            {attendedEvents.length === 0 ? (
-              <View style={styles.empty}>
-                <Text style={styles.emptyTitle}>No challenges yet</Text>
-                <Text style={styles.emptyText}>Go to an event, take on a challenge and send a photo. It will show up here.</Text>
-              </View>
-            ) : (
-              attendedEvents.map((e) => <MemoryCard key={e.id} event={e} onPress={() => router.push({ pathname: '/memory', params: { id: e.id } })} />)
-            )}
-
-            {missed.length > 0 && (
-              <>
-                <Text style={[styles.label, { marginTop: 8 }]}>EVENTS YOU MISSED</Text>
-                {missed.map((e) => (
-                  <EventCard key={e.id} event={e} showDay note={photoStatus(e) === 'open' ? 'You can still send your photo!' : 'The photo window is closed'} onPress={() => openEvent(e.id)} />
-                ))}
-              </>
+              dayEvents.map((e) => <MemoryCard key={e.id} event={e} onPress={() => openMemory(e.id)} />)
             )}
           </>
         )}
       </ScrollView>
     </Screen>
   );
-}
-
-function parseKey(k: string): Date {
-  const [y, m, d] = k.split('-').map(Number);
-  return new Date(y, m, d);
 }
 
 const styles = StyleSheet.create({
@@ -249,6 +205,7 @@ const styles = StyleSheet.create({
   modeText: { fontSize: 16, fontWeight: '600', color: colors.muted },
   modeTextActive: { color: colors.primary, fontWeight: '700' },
   label: { fontSize: 14, fontWeight: '700', letterSpacing: 0.8, color: colors.muted },
+  tip: { fontSize: 14, color: colors.muted, paddingHorizontal: 2, marginBottom: -4 },
   subtitle: { fontSize: 20, fontWeight: '700', color: colors.text, marginTop: 4 },
   empty: { backgroundColor: colors.glass, borderRadius: r(20), borderWidth: 1, borderColor: colors.glassBorder, padding: 18, gap: 4 },
   emptyTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
@@ -266,11 +223,4 @@ const styles = StyleSheet.create({
   cellSelected: { borderColor: colors.primary, borderWidth: 4 },
   cellText: { fontSize: 17, fontWeight: '700', color: colors.text },
   cellTextOnImage: { color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 },
-  cellTick: { position: 'absolute', right: 3, bottom: 1, fontSize: 13, fontWeight: '700', color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 3 },
-  stats: { flexDirection: 'row', gap: 8 },
-  stat: { flex: 1, backgroundColor: colors.glass, borderRadius: r(20), borderWidth: 1, borderColor: colors.glassBorder, paddingVertical: 12, alignItems: 'center' },
-  statEmoji: { fontSize: 22 },
-  statValue: { fontSize: 26, fontWeight: '700', color: colors.text },
-  statLabel: { fontSize: 13, fontWeight: '600', color: colors.muted },
-  hint: { fontSize: 16, lineHeight: 22, color: colors.muted, paddingHorizontal: 4 },
 });

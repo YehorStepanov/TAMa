@@ -10,7 +10,7 @@ function tabIcon(active: IconName, inactive: IconName) {
   return ({ color, focused }: { color: ColorValue; focused: boolean }) => <Ionicons name={focused ? active : inactive} size={26} color={color as string} />;
 }
 
-// Barra di navigazione in basso (zona del pollice): My events · Discover · Map · Photos, con icona e scritta.
+// Barra in basso (zona del pollice): solo My events e Discover. La mappa non c'è: l'indirizzo di un evento apre Google Maps.
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
 
@@ -35,8 +35,6 @@ export default function TabLayout() {
       }}>
       <Tabs.Screen name="index" options={{ title: 'My events', tabBarIcon: tabIcon('home', 'home-outline') }} />
       <Tabs.Screen name="discover" options={{ title: 'Discover', tabBarIcon: tabIcon('search', 'search-outline') }} />
-      <Tabs.Screen name="map" options={{ title: 'Map', tabBarIcon: tabIcon('map', 'map-outline') }} />
-      <Tabs.Screen name="photos" options={{ title: 'Photos', tabBarIcon: tabIcon('images', 'images-outline') }} />
     </Tabs>
   );
 }

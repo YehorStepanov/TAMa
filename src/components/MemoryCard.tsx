@@ -10,7 +10,7 @@ export function MemoryCard({ event, onPress }: { event: EventItem; onPress: () =
   if (!photo) return null;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Open your photo from ${event.title}`} onPress={onPress} style={styles.card}>
-      <Image source={{ uri: photo.image_url }} style={styles.image} resizeMode="cover" />
+      <Image source={{ uri: photo.uri }} style={styles.image} resizeMode="cover" />
       <View style={styles.bar}>
         <Text style={styles.title} numberOfLines={1}>
           {event.title}

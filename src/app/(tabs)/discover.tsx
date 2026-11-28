@@ -2,12 +2,12 @@ import { useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { CardAction } from '@/components/CardAction';
 import { EventCard } from '@/components/EventCard';
 import { FadeInView } from '@/components/FadeInView';
 import { Screen, useTabSpace } from '@/components/Screen';
 import { ServerStatus } from '@/components/ServerStatus';
 import { SmallButton } from '@/components/SmallButton';
+import { SwipeRow } from '@/components/SwipeRow';
 import { StatChips } from '@/components/StatChips';
 import { PosterFace, SwipeCard, type SwipeCardHandle } from '@/components/SwipeCard';
 import { useEvents } from '@/context/EventsContext';
@@ -142,20 +142,17 @@ export default function DiscoverScreen() {
             const added = isOnMyPage(item.id);
             return (
               <FadeInView index={index}>
-                <EventCard
-                  event={item}
-                  showDay
-                  showAddress
-                  note={added ? 'In your events' : skipped.includes(item.id) ? 'Skipped' : undefined}
-                  onPress={() => openEvent(item.id)}
-                  right={
-                    added ? (
-                      <CardAction tone="remove" label={`Remove ${item.title} from my calendar`} onPress={() => toggle(item)} />
-                    ) : (
-                      <CardAction tone="add" label={`Add ${item.title} to my calendar`} onPress={() => toggle(item)} />
-                    )
-                  }
-                />
+                <SwipeRow
+                  swipeLeft={added ? { label: 'Remove', icon: 'trash-outline', color: colors.danger, onTrigger: () => toggle(item) } : undefined}
+                  swipeRight={!added ? { label: 'Add', icon: 'add-circle-outline', color: colors.primary, onTrigger: () => toggle(item) } : undefined}>
+                  <EventCard
+                    event={item}
+                    showDay
+                    note={added ? '✓ In your events' : skipped.includes(item.id) ? 'Skipped' : undefined}
+                    noteTone={added ? 'done' : 'info'}
+                    onPress={() => openEvent(item.id)}
+                  />
+                </SwipeRow>
               </FadeInView>
             );
           }}

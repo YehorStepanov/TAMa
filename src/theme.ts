@@ -14,6 +14,7 @@ export const colors = {
   success: '#1F9D55',
   successBg: '#DDF5E7',
   successText: '#14703C',
+  danger: '#C0392B', // togliere / eliminare
   accent: '#B4532A', // terracotta: solo per "sta succedendo adesso"
   night: '#161C21', // sfondo scuro del visualizzatore di foto
   tint: '#E4E9F7', // sfondo delle miniature quando manca la foto di copertina

@@ -43,11 +43,11 @@ export default function RewardScreen() {
         <FadeInView index={5}>
           {challenge ? <Text style={styles.note}>{challenge}</Text> : null}
           <Text style={[styles.note, { fontWeight: '700' }]}>🔥 {streak} {streak === 1 ? 'week' : 'weeks'} in a row</Text>
-          <Text style={styles.note}>Now you can see everyone else's photos from this event in the Photos tab.</Text>
+          <Text style={styles.note}>You'll find it in My events, with everyone else's photos for the next 24 hours.</Text>
         </FadeInView>
       </View>
       <View style={styles.bottom}>
-        <AppButton label="See the photos" onPress={() => router.replace('/photos')} />
+        <AppButton label="See my photo" onPress={() => router.replace({ pathname: '/memory', params: { id: id ?? '' } })} />
         <AppButton variant="secondary" label="Done" onPress={() => router.replace('/')} />
       </View>
     </Screen>

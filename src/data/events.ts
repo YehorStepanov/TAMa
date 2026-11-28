@@ -1,5 +1,5 @@
 import type { ApiEvent } from '@/lib/api';
-import { clock, dayLabel, eventTime } from '@/lib/format';
+import { clock, dayLabel, eventTime, shortDate } from '@/lib/format';
 
 export type EventItem = {
   id: string;
@@ -68,4 +68,10 @@ export function photoStatus(e: EventItem, now = Date.now()): PhotoStatus {
 // "24 hours", "3 days"...
 export function windowText(hours: number): string {
   return hours % 24 === 0 && hours > 24 ? `${hours / 24} days` : `${hours} hours`;
+}
+
+// Fino a quando si può inviare la foto, per esempio "Fri 27/11, 10 PM".
+export function photoDeadline(e: EventItem): string {
+  const d = new Date(e.endsAt.getTime() + e.photoWindowHours * HOUR);
+  return `${shortDate(d)}, ${clock(d)}`;
 }

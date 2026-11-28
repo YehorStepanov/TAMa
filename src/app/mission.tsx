@@ -9,7 +9,7 @@ import { Screen } from '@/components/Screen';
 import { Segmented } from '@/components/Segmented';
 import { useEvents } from '@/context/EventsContext';
 import { DEFAULT_LEVEL, LEVELS, customFor, drawChallenge, pointsFor, type Challenge, type ChallengeType, type Level } from '@/data/challenges';
-import { photoStatus, windowText } from '@/data/events';
+import { photoDeadline, photoStatus, windowText } from '@/data/events';
 import { longDate, monthShort, time24 } from '@/lib/format';
 import { colors, sizes, r } from '@/theme';
 
@@ -156,6 +156,8 @@ export default function EventScreen() {
           </FadeInView>
         )}
 
+        {status === 'open' && !done && <Text style={styles.deadline}>📷 You can send your photo until {photoDeadline(event)}.</Text>}
+
         {done && (
           <View style={styles.notice}>
             <Text style={styles.noticeText}>You've already sent your photo for this event. It's one per event.</Text>
@@ -205,6 +207,7 @@ const styles = StyleSheet.create({
   rowSub: { fontSize: 16, color: colors.muted },
   label: { fontSize: 14, fontWeight: '700', letterSpacing: 0.8, color: colors.muted, marginBottom: 6, paddingHorizontal: 4 },
   description: { fontSize: 18, lineHeight: 26, color: colors.text, paddingHorizontal: 4 },
+  deadline: { fontSize: 16, fontWeight: '600', color: colors.muted, paddingHorizontal: 4 },
   notice: { backgroundColor: colors.sand, borderRadius: r(sizes.radius), padding: 14 },
   noticeText: { fontSize: 16, lineHeight: 22, fontWeight: '600', color: colors.sandText },
   challenge: { backgroundColor: colors.glass, borderRadius: r(sizes.radius), borderWidth: 1, borderColor: colors.glassBorder, padding: 16, gap: sizes.gap },

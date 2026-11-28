@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -5,7 +6,9 @@ import { AppButton } from '@/components/AppButton';
 import { Screen } from '@/components/Screen';
 import { useEvents } from '@/context/EventsContext';
 import { LEVELS, pointsFor } from '@/data/challenges';
+import { fromApiPhoto, type Instant } from '@/data/photos';
 import { REACTIONS } from '@/data/reactions';
+import { getEventPhotos } from '@/lib/api';
 import { longDate } from '@/lib/format';
 import { POINTS_PER_REACTION } from '@/lib/stats';
 import { colors, sizes, r } from '@/theme';
@@ -21,6 +24,16 @@ export default function MemoryScreen() {
   const photo = photoFor(id ?? '');
   const meta = metaFor(id ?? '');
 
+  // Le foto degli altri ci sono solo nelle 24 ore dopo il mio invio: poi il server le cancella e resta solo la mia.
+  const fresh = !!photo && Date.now() - new Date(photo.createdAt).getTime() < 24 * 60 * 60 * 1000;
+  const [others, setOthers] = useState<Instant[] | null>(null);
+  useEffect(() => {
+    if (!fresh) return;
+    getEventPhotos(id ?? '')
+      .then((list) => setOthers(list.map(fromApiPhoto)))
+      .catch(() => setOthers([]));
+  }, [fresh, id]);
+
   if (!event || !photo) {
     return (
       <Screen edges={['top', 'bottom']}>
@@ -34,8 +47,8 @@ export default function MemoryScreen() {
     );
   }
 
-  const total = photo.reactions_count ?? 0;
-  const counts = REACTIONS.map((r) => ({ ...r, n: photo.reactions?.[r.api] ?? 0 })).filter((r) => r.n > 0);
+  const total = photo.reactions;
+  const counts = REACTIONS.map((r) => ({ ...r, n: photo.breakdown?.[r.api] ?? 0 })).filter((r) => r.n > 0);
   const known = counts.reduce((n, r) => n + r.n, 0);
   const bouquet = counts.flatMap((r) => Array(Math.max(1, Math.round((r.n / Math.max(known, 1)) * Math.min(known, MAX_EMOJI)))).fill(r.emoji)).slice(0, MAX_EMOJI);
   const level = meta?.level ?? 'medium';
@@ -47,7 +60,7 @@ export default function MemoryScreen() {
         <View style={styles.photoWrap}>
           <View style={[styles.behind, { transform: [{ rotate: '-5deg' }] }]} />
           <View style={[styles.behind, { transform: [{ rotate: '4deg' }] }]} />
-          <Image source={{ uri: photo.image_url }} style={styles.photo} resizeMode="cover" />
+          <Image source={{ uri: photo.uri }} style={styles.photo} resizeMode="cover" />
           <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.back}>
             <Ionicons name="chevron-back" size={24} color={colors.text} />
           </Pressable>
@@ -90,6 +103,26 @@ export default function MemoryScreen() {
           )}
         </View>
 
+        <View style={styles.card}>
+          <Text style={styles.label}>{fresh ? "OTHER PEOPLE'S PHOTOS" : 'OTHER PEOPLE'}</Text>
+          {!fresh ? (
+            <Text style={styles.text}>Other people's photos are only around for 24 hours. Yours stays here.</Text>
+          ) : others === null ? (
+            <Text style={styles.text}>Loading…</Text>
+          ) : others.length === 0 ? (
+            <Text style={styles.text}>No photos from other people yet. Check back soon!</Text>
+          ) : (
+            <>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {others.slice(0, 8).map((p) => (
+                  <Image key={p.key} source={{ uri: p.thumb }} style={styles.other} resizeMode="cover" />
+                ))}
+              </ScrollView>
+              <AppButton label={`See all ${others.length} ${others.length === 1 ? 'photo' : 'photos'}`} onPress={() => router.push({ pathname: '/instants', params: { id: event.id } })} />
+            </>
+          )}
+        </View>
+
         <Text style={styles.total}>This photo is worth {eventPoints(event.id)} points in total.</Text>
       </ScrollView>
       <View style={styles.bottom}>
@@ -114,6 +147,7 @@ const styles = StyleSheet.create({
   text: { fontSize: 16, lineHeight: 22, color: colors.muted },
   bouquet: { fontSize: 32, lineHeight: 44, letterSpacing: 4 },
   reactionChip: { overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: r(999), paddingHorizontal: 14, paddingVertical: 8, fontSize: 18, fontWeight: '700', color: colors.text },
+  other: { width: 110, height: 110, borderRadius: r(16), backgroundColor: colors.tint },
   total: { fontSize: 16, fontWeight: '700', color: colors.text, textAlign: 'center' },
   bottom: { paddingHorizontal: sizes.margin, paddingVertical: 12 },
 });
