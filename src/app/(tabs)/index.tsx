@@ -1,94 +1,226 @@
-import { Alert, SectionList, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useState } from 'react';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { AppButton } from '@/components/AppButton';
 import { EventCard } from '@/components/EventCard';
-import { SmallButton } from '@/components/SmallButton';
-import { StatusStrip } from '@/components/StatusStrip';
+import { FadeInView } from '@/components/FadeInView';
+import { MemoryCard } from '@/components/MemoryCard';
+import { Screen, useTabSpace } from '@/components/Screen';
+import { ServerStatus } from '@/components/ServerStatus';
+import { StatChips } from '@/components/StatChips';
+import { SwipeRow } from '@/components/SwipeRow';
 import { useEvents } from '@/context/EventsContext';
-import { colors, sizes } from '@/theme';
+import { photoDeadline, photoStatus } from '@/data/events';
+import { longDate, monthName } from '@/lib/format';
+import { colors, r, sizes } from '@/theme';
 
-function openMission(id: string) {
-  router.push({ pathname: '/mission', params: { id } });
+type Tab = 'events' | 'calendar';
+const WEEK = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+const key = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+// Le settimane di un mese, con il lunedì come primo giorno. Le caselle vuote sono `null`.
+function buildMonth(year: number, month: number): (Date | null)[][] {
+  const lead = (new Date(year, month, 1).getDay() + 6) % 7;
+  const total = new Date(year, month + 1, 0).getDate();
+  const cells: (Date | null)[] = [...Array(lead).fill(null), ...Array.from({ length: total }, (_, i) => new Date(year, month, i + 1))];
+  while (cells.length % 7 !== 0) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 }
 
-export default function TodayScreen() {
-  const { myEvents, allEvents, removeFromMyPage, isCompleted } = useEvents();
-  const today = myEvents.filter((e) => e.day === 'Today');
-  const later = myEvents.filter((e) => e.day !== 'Today');
+function parseKey(k: string): Date {
+  const [y, m, d] = k.split('-').map(Number);
+  return new Date(y, m, d);
+}
 
-  const sections = [
-    { title: 'Today', data: today },
-    { title: 'Coming up', data: later },
-  ].filter((s) => s.data.length > 0);
+function openEvent(id: string) {
+  router.push({ pathname: '/mission', params: { id } });
+}
+function openMemory(id: string) {
+  router.push({ pathname: '/memory', params: { id } });
+}
 
-  function surpriseMe() {
-    // Pesca tra gli eventi di oggi sulla mia pagina; se non ce ne sono, tra tutti quelli di oggi.
-    // Gli eventi già completati non vengono estratti.
-    const mine = today.filter((e) => !isCompleted(e.id));
-    const pool = mine.length > 0 ? mine : today.length > 0 ? [] : allEvents.filter((e) => e.day === 'Today' && !isCompleted(e.id));
-    if (pool.length === 0) {
-      Alert.alert('All done for today', 'You have completed the missions on your page. Add more events from Discover.');
-      return;
-    }
-    openMission(pool[Math.floor(Math.random() * pool.length)].id);
-  }
+// My events: cosa devi fare adesso (oggi, foto ancora da inviare, prossimi eventi) e il calendario dei ricordi.
+export default function MyEventsScreen() {
+  const { allEvents, myEvents, attendedEvents, photoFor, isCompleted, removeFromMyPage, loading, error, refresh, refreshing } = useEvents();
+  const tabSpace = useTabSpace();
+  const [tab, setTab] = useState<Tab>('events');
+  const today = new Date();
+  const [month, setMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
+  const [selected, setSelected] = useState(key(today));
+
+  const now = Date.now();
+  const dayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const dayEnd = dayStart + 24 * 60 * 60 * 1000;
+  const noData = allEvents.length === 0 && (loading || error);
+
+  // ---- Events ----
+  // Oggi (compresi quelli in corso, anche di più giorni), foto ancora da inviare (eventi finiti), e i prossimi giorni.
+  const todayList = myEvents.filter((e) => (e.startsAt.getTime() >= dayStart && e.startsAt.getTime() < dayEnd) || (e.startsAt.getTime() <= now && e.endsAt.getTime() >= now));
+  const toSend = myEvents.filter((e) => e.endsAt.getTime() < now && !isCompleted(e.id) && photoStatus(e) === 'open' && !todayList.includes(e)).sort((a, b) => b.endsAt.getTime() - a.endsAt.getTime());
+  const comingUp = myEvents.filter((e) => e.startsAt.getTime() >= dayEnd);
+  const nothing = todayList.length + toSend.length + comingUp.length === 0;
+  const removeAction = (id: string) => ({ label: 'Remove', icon: 'trash-outline' as const, color: colors.danger, onTrigger: () => removeFromMyPage(id) });
+
+  // ---- Calendar: solo gli eventi a cui sei stato (con la foto inviata) ----
+  const byDay = new Map<string, typeof attendedEvents>();
+  attendedEvents.forEach((e) => byDay.set(key(e.startsAt), [...(byDay.get(key(e.startsAt)) ?? []), e]));
+  const dayEvents = byDay.get(selected) ?? [];
+  const shift = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <View style={styles.body}>
-        <StatusStrip />
-        <Text style={styles.title}>My page</Text>
-        <Text style={styles.subtitle}>{myEvents.length} events saved</Text>
-        <SectionList
-          sections={sections}
-          keyExtractor={(e) => e.id}
-          stickySectionHeadersEnabled={false}
-          contentContainerStyle={{ paddingBottom: 12 }}
-          renderSectionHeader={({ section }) => <Text style={styles.section}>{section.title}</Text>}
-          renderItem={({ item }) => (
-            <View style={{ marginBottom: sizes.gap }}>
-              <EventCard
-                event={item}
-                showDay={item.day !== 'Today'}
-                showAddress
-                note={isCompleted(item.id) ? 'Done ✓ · tap to see the photos' : undefined}
-                onPress={() =>
-                  isCompleted(item.id)
-                    ? router.push({ pathname: '/instants', params: { id: item.id } })
-                    : openMission(item.id)
-                }
-                right={
-                  <SmallButton
-                    tone="remove"
-                    label="Remove"
-                    accessibilityLabel={`Remove ${item.title} from my page`}
-                    onPress={() => removeFromMyPage(item.id)}
-                  />
-                }
-              />
+    <Screen>
+      <View style={styles.header}>
+        <Text style={styles.title}>My events</Text>
+        <StatChips />
+      </View>
+      <View style={styles.modes}>
+        {(['events', 'calendar'] as Tab[]).map((m) => (
+          <Pressable key={m} accessibilityRole="button" accessibilityState={{ selected: tab === m }} onPress={() => setTab(m)} style={[styles.modeBtn, tab === m && styles.modeActive]}>
+            <Text style={[styles.modeText, tab === m && styles.modeTextActive]}>{m === 'events' ? 'Events' : 'Calendar'}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: sizes.margin, paddingBottom: tabSpace, gap: sizes.gap }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} tintColor={colors.primary} />}
+        showsVerticalScrollIndicator={false}>
+        {noData ? (
+          <ServerStatus variant="list" />
+        ) : tab === 'events' ? (
+          <>
+            {nothing && (
+              <View style={styles.empty}>
+                <Text style={styles.emptyTitle}>Nothing here yet</Text>
+                <Text style={styles.emptyText}>Swipe right on the events you like in Discover and they'll show up here.</Text>
+                <View style={{ marginTop: 8 }}>
+                  <AppButton label="Find events" onPress={() => router.navigate('/discover')} />
+                </View>
+              </View>
+            )}
+
+            {todayList.length + toSend.length + comingUp.length > 0 && <Text style={styles.tip}>Tip: swipe an event left to remove it.</Text>}
+
+            {todayList.length > 0 && <Text style={styles.label}>TODAY</Text>}
+            {todayList.map((e, i) => {
+              const live = e.startsAt.getTime() <= now && e.endsAt.getTime() >= now;
+              return (
+                <FadeInView key={e.id} index={i}>
+                  <SwipeRow swipeLeft={removeAction(e.id)}>
+                    <EventCard
+                      event={e}
+                      showDay
+                      note={isCompleted(e.id) ? '✓ Done · tap to see' : live ? '● On now · Take the challenge' : undefined}
+                      noteTone={isCompleted(e.id) ? 'done' : 'live'}
+                      onPress={() => (isCompleted(e.id) ? openMemory(e.id) : openEvent(e.id))}
+                    />
+                  </SwipeRow>
+                </FadeInView>
+              );
+            })}
+
+            {toSend.length > 0 && <Text style={[styles.label, todayList.length > 0 && { marginTop: 8 }]}>YOU CAN STILL SEND YOUR PHOTO</Text>}
+            {toSend.map((e, i) => (
+              <FadeInView key={e.id} index={i}>
+                <SwipeRow swipeLeft={removeAction(e.id)}>
+                  <EventCard event={e} showDay note={`📷 Send by ${photoDeadline(e)}`} noteTone="todo" onPress={() => openEvent(e.id)} />
+                </SwipeRow>
+              </FadeInView>
+            ))}
+
+            {comingUp.length > 0 && <Text style={[styles.label, (todayList.length > 0 || toSend.length > 0) && { marginTop: 8 }]}>COMING UP</Text>}
+            {comingUp.map((e, i) => (
+              <FadeInView key={e.id} index={i}>
+                <SwipeRow swipeLeft={removeAction(e.id)}>
+                  <EventCard event={e} showDay onPress={() => openEvent(e.id)} />
+                </SwipeRow>
+              </FadeInView>
+            ))}
+          </>
+        ) : (
+          <>
+            <View style={styles.monthRow}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => shift(-1)} style={styles.arrow}>
+                <Text style={styles.arrowText}>‹</Text>
+              </Pressable>
+              <Text style={styles.month}>{monthName(month.getFullYear(), month.getMonth())}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => shift(1)} style={styles.arrow}>
+                <Text style={styles.arrowText}>›</Text>
+              </Pressable>
             </View>
-          )}
-          ListEmptyComponent={
-            <Text style={styles.empty}>Nothing on your page yet. Open Discover to add events.</Text>
-          }
-        />
-      </View>
-      <View style={styles.bottom}>
-        <Text style={styles.hint}>Can't decide? Let the app pick.</Text>
-        <AppButton variant="accent" label="Surprise me" onPress={surpriseMe} />
-      </View>
-    </SafeAreaView>
+            <View>
+              <View style={styles.weekRow}>
+                {WEEK.map((d) => (
+                  <Text key={d} style={styles.weekday}>
+                    {d}
+                  </Text>
+                ))}
+              </View>
+              {buildMonth(month.getFullYear(), month.getMonth()).map((week, wi) => (
+                <View key={wi} style={styles.weekRow}>
+                  {week.map((d, di) => {
+                    if (!d) return <View key={di} style={styles.cell} />;
+                    const k = key(d);
+                    const events = byDay.get(k) ?? [];
+                    const thumb = events[0] ? photoFor(events[0].id)?.thumb : undefined;
+                    const isToday = k === key(today);
+                    const isSel = k === selected;
+                    return (
+                      <Pressable
+                        key={di}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${longDate(d)}${events.length ? `, ${events.length} events` : ''}`}
+                        onPress={() => setSelected(k)}
+                        style={[styles.cell, styles.cellBox, events.length > 0 && styles.cellEvents, isToday && styles.cellToday, isSel && styles.cellSelected]}>
+                        {thumb ? <Image source={{ uri: thumb }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+                        <Text style={[styles.cellText, thumb ? styles.cellTextOnImage : null]}>{d.getDate()}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
+            </View>
+
+            <Text style={styles.subtitle}>{longDate(parseKey(selected))}</Text>
+            {dayEvents.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={styles.emptyText}>{attendedEvents.length === 0 ? "The events you've been to will show up here, with your photo." : 'No events you went to on this day.'}</Text>
+              </View>
+            ) : (
+              dayEvents.map((e) => <MemoryCard key={e.id} event={e} onPress={() => openMemory(e.id)} />)
+            )}
+          </>
+        )}
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  body: { flex: 1, paddingHorizontal: sizes.margin },
-  title: { fontSize: 26, fontWeight: '700', color: colors.text },
-  subtitle: { fontSize: 16, color: colors.muted, marginTop: 2 },
-  section: { fontSize: 13, fontWeight: '700', letterSpacing: 0.8, color: colors.muted, marginTop: 16, marginBottom: 8 },
-  empty: { fontSize: 16, color: colors.muted, lineHeight: 23, marginTop: 16 },
-  bottom: { paddingHorizontal: sizes.margin, paddingVertical: 12, gap: 8 },
-  hint: { textAlign: 'center', fontSize: 14, color: colors.muted },
+  header: { paddingHorizontal: sizes.margin, paddingTop: 12, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { fontSize: 32, fontWeight: '700', color: colors.text },
+  modes: { flexDirection: 'row', marginHorizontal: sizes.margin, marginBottom: 12, backgroundColor: 'rgba(255,255,255,0.45)', borderRadius: r(999), padding: 3 },
+  modeBtn: { flex: 1, minHeight: 44, borderRadius: r(999), alignItems: 'center', justifyContent: 'center' },
+  modeActive: { backgroundColor: colors.surface },
+  modeText: { fontSize: 16, fontWeight: '600', color: colors.muted },
+  modeTextActive: { color: colors.primary, fontWeight: '700' },
+  label: { fontSize: 14, fontWeight: '700', letterSpacing: 0.8, color: colors.muted },
+  tip: { fontSize: 14, color: colors.muted, paddingHorizontal: 2, marginBottom: -4 },
+  subtitle: { fontSize: 20, fontWeight: '700', color: colors.text, marginTop: 4 },
+  empty: { backgroundColor: colors.glass, borderRadius: r(20), borderWidth: 1, borderColor: colors.glassBorder, padding: 18, gap: 4 },
+  emptyTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
+  emptyText: { fontSize: 17, lineHeight: 24, color: colors.muted },
+  monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  month: { fontSize: 22, fontWeight: '700', color: colors.text },
+  arrow: { width: 48, height: 48, borderRadius: r(24), backgroundColor: 'rgba(255,255,255,0.6)', alignItems: 'center', justifyContent: 'center' },
+  arrowText: { fontSize: 28, fontWeight: '700', color: colors.text, marginTop: -3 },
+  weekRow: { flexDirection: 'row', gap: 5, marginBottom: 5 },
+  weekday: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '700', color: colors.muted },
+  cell: { flex: 1, aspectRatio: 0.8 },
+  cellBox: { borderRadius: r(12), borderWidth: 1.5, borderColor: 'rgba(22,33,44,0.3)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  cellEvents: { backgroundColor: 'rgba(22,33,44,0.25)' },
+  cellToday: { borderColor: colors.primary, borderWidth: 2.5 },
+  cellSelected: { borderColor: colors.primary, borderWidth: 4 },
+  cellText: { fontSize: 17, fontWeight: '700', color: colors.text },
+  cellTextOnImage: { color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 },
 });
