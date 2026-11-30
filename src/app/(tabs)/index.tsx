@@ -1,6 +1,3 @@
-import { useState } from 'react';
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
 import { AppButton } from '@/components/AppButton';
 import { EventCard } from '@/components/EventCard';
 import { FadeInView } from '@/components/FadeInView';
@@ -13,12 +10,15 @@ import { useEvents } from '@/context/EventsContext';
 import { photoDeadline, photoStatus } from '@/data/events';
 import { longDate, monthName } from '@/lib/format';
 import { colors, r, sizes } from '@/theme';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 type Tab = 'events' | 'calendar';
 const WEEK = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const key = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
-// Le settimane di un mese, con il lunedì come primo giorno. Le caselle vuote sono `null`.
+// Weeks in a month, starting on Monday. Empty cells are `null`.
 function buildMonth(year: number, month: number): (Date | null)[][] {
   const lead = (new Date(year, month, 1).getDay() + 6) % 7;
   const total = new Date(year, month + 1, 0).getDate();
@@ -39,7 +39,7 @@ function openMemory(id: string) {
   router.push({ pathname: '/memory', params: { id } });
 }
 
-// My events: cosa devi fare adesso (oggi, foto ancora da inviare, prossimi eventi) e il calendario dei ricordi.
+// My events: what you need to do now (today, photos still to be submitted, upcoming events) and the calendar of memories.
 export default function MyEventsScreen() {
   const { allEvents, myEvents, attendedEvents, photoFor, isCompleted, removeFromMyPage, loading, error, refresh, refreshing } = useEvents();
   const tabSpace = useTabSpace();
@@ -54,14 +54,14 @@ export default function MyEventsScreen() {
   const noData = allEvents.length === 0 && (loading || error);
 
   // ---- Events ----
-  // Oggi (compresi quelli in corso, anche di più giorni), foto ancora da inviare (eventi finiti), e i prossimi giorni.
+  // Today (including ongoing events, even those spanning multiple days), photos still to be submitted (finished events), and upcoming days.
   const todayList = myEvents.filter((e) => (e.startsAt.getTime() >= dayStart && e.startsAt.getTime() < dayEnd) || (e.startsAt.getTime() <= now && e.endsAt.getTime() >= now));
   const toSend = myEvents.filter((e) => e.endsAt.getTime() < now && !isCompleted(e.id) && photoStatus(e) === 'open' && !todayList.includes(e)).sort((a, b) => b.endsAt.getTime() - a.endsAt.getTime());
   const comingUp = myEvents.filter((e) => e.startsAt.getTime() >= dayEnd);
   const nothing = todayList.length + toSend.length + comingUp.length === 0;
   const removeAction = (id: string) => ({ label: 'Remove', icon: 'trash-outline' as const, color: colors.danger, onTrigger: () => removeFromMyPage(id) });
 
-  // ---- Calendar: solo gli eventi a cui sei stato (con la foto inviata) ----
+  // ---- Calendar: only events you attended (photo/video submitted) ----
   const byDay = new Map<string, typeof attendedEvents>();
   attendedEvents.forEach((e) => byDay.set(key(e.startsAt), [...(byDay.get(key(e.startsAt)) ?? []), e]));
   const dayEvents = byDay.get(selected) ?? [];

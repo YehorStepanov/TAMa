@@ -1,12 +1,12 @@
+import type { EventItem } from '@/data/events';
+import { colors, r } from '@/theme';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { Animated, Dimensions, Image, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, r } from '@/theme';
-import type { EventItem } from '@/data/events';
 
 const SCREEN_W = Dimensions.get('window').width;
-const THRESHOLD = 110; // quanto trascinare per decidere
+const THRESHOLD = 110; // Swipe distance threshold required to trigger a decision
 
-// Il poster dell'evento: foto di copertina a tutta carta (oppure l'emoji se non c'è la foto).
+// Event poster: full-card cover photo
 export function PosterFace({ event }: { event: EventItem }) {
   return event.coverUrl ? (
     <Image source={{ uri: event.coverUrl }} style={styles.fill} resizeMode="cover" />
@@ -22,10 +22,10 @@ export type SwipeCardHandle = { swipe: (dir: 'left' | 'right') => void };
 type Props = {
   event: EventItem;
   onSwiped: (dir: 'left' | 'right') => void;
-  onPress: () => void; // un tocco semplice apre la scheda dell'evento
+  onPress: () => void; // Single tap opens the event details
 };
 
-// Carta da trascinare come su Tinder: a destra aggiunge l'evento, a sinistra lo salta.
+// Tinder-style swipeable card: swipe right to add the event, left to skip it.
 export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard({ event, onSwiped, onPress }, ref) {
   const pan = useRef(new Animated.ValueXY()).current;
   const pop = useRef(new Animated.Value(0.94)).current;

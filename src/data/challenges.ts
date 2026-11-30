@@ -1,11 +1,11 @@
-// Sfide: singole o di gruppo, con tre livelli di difficoltà. Più difficile = più punti.
+// Challenges: solo or group, with three difficulty levels. Higher difficulty = more points.
 export type Level = 'easy' | 'medium' | 'hard';
 export type ChallengeType = 'solo' | 'group';
 export type Media = 'photo' | 'video' | 'any';
 
 import { VIDEO_UPLOAD_ENABLED } from '@/config';
 
-// Durata massima dei video (secondi).
+// Maximum duration of videos (seconds).
 export const MAX_VIDEO_SECONDS = 60;
 
 export type Challenge = {
@@ -13,7 +13,7 @@ export type Challenge = {
   type: ChallengeType;
   level: Level;
   media: Media;
-  custom?: boolean; // creata apposta per quell'evento
+  custom?: boolean; // created specifically for that event
 };
 
 export const LEVELS: { key: Level; label: string; points: number }[] = [
@@ -22,10 +22,10 @@ export const LEVELS: { key: Level; label: string; points: number }[] = [
   { key: 'hard', label: 'Hard', points: 80 },
 ];
 
-// Livello di partenza: si può cambiare quando si sceglie l'evento.
+// Starting level: can be changed when selecting an event.
 export const DEFAULT_LEVEL: Level = 'medium';
 
-// Sfide generali, valide per qualsiasi evento.
+// General challenges, valid for any event.
 export const CHALLENGES: Challenge[] = [
   { text: 'Take a photo of the best detail of the place', type: 'solo', level: 'easy', media: 'photo' },
   { text: 'Selfie with the event poster or sign', type: 'solo', level: 'easy', media: 'photo' },
@@ -50,8 +50,8 @@ export const CHALLENGES: Challenge[] = [
   { text: 'Photo of 5 strangers striking the same pose', type: 'group', level: 'hard', media: 'photo' },
 ];
 
-// Sfide personalizzate per evento (chiave = titolo dell'evento in minuscolo).
-// Più avanti le inserirà l'organizzatore dal sito, insieme all'evento.
+// Custom challenges for each event (key = title of the event in lowercase).
+// Later, the organizer will add them from the website, along with the event.
 const CUSTOM_BY_TITLE: Record<string, Challenge[]> = {
   'masquerade party': [
     { text: 'Photo with the most original mask in the room', type: 'group', level: 'easy', media: 'photo' },
@@ -70,9 +70,9 @@ export function pointsFor(level: Level): number {
   return LEVELS.find((l) => l.key === level)?.points ?? 50;
 }
 
-// Estrae una sfida del livello scelto. Quelle dell'evento pesano il doppio.
+// Draws a challenge of the selected level. Challenges from the event weigh twice as much.
 export function drawChallenge(level: Level, type: ChallengeType, custom: Challenge[] = [], exclude?: string): Challenge {
-  // Se il server non accetta ancora i video, le sfide solo-video non si propongono e "foto o video" diventa "foto".
+  // If the server doesn't accept videos, solo-video challenges don't appear and "photo or video" becomes "photo".
   const usable = (c: Challenge): Challenge | null => {
     if (VIDEO_UPLOAD_ENABLED) return c;
     if (c.media === 'video') return null;

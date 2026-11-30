@@ -1,8 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native';
 import { useEvents } from '@/context/EventsContext';
 import { colors, r } from '@/theme';
+import { StyleSheet, Text, View } from 'react-native';
 
-// I tuoi punti veri e la serie di settimane di fila (solo informazione).
+// Your points and weekly streak.
 export function StatChips() {
   const { points, streak } = useEvents();
   return (

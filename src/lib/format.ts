@@ -33,12 +33,12 @@ export function clock(d: Date): string {
   return `${x.hour}${x.minutes} ${x.mer}`;
 }
 
-// Orario completo: "7–9 PM" se finisce lo stesso giorno, altrimenti "11 AM → Sat 28/11, 10 PM" (evento di più giorni).
+// Complete time: "7–9 PM" if it ends on the same day, otherwise "11 AM → Sat 28/11, 10 PM" (multi-day event).
 export function eventTime(a: Date, b: Date): string {
   return sameDay(a, b) ? timeRange(a, b) : `${clock(a)} → ${shortDate(b)}, ${clock(b)}`;
 }
 
-// "7–9 PM" oppure "9 PM–2 AM".
+// "7–9 PM" or "9 PM–2 AM".
 export function timeRange(a: Date, b: Date): string {
   const x = parts(a);
   const y = parts(b);
@@ -69,4 +69,45 @@ const two = (n: number) => String(n).padStart(2, '0');
 // "14:00 – 16:00"
 export function time24(a: Date, b: Date): string {
   return `${two(a.getHours())}:${two(a.getMinutes())} – ${two(b.getHours())}:${two(b.getMinutes())}`;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function startOfDay(d: Date): number {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+function startOfWeekMonday(d: Date): number {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+  return x.getTime();
+}
+
+// Relative timeframe label for an event (avoids "Yesterday" for past events still open for photo uploads).
+export function eventTimeLabel(event: { startsAt: Date; endsAt: Date }, now = new Date()): string {
+  const nowMs = now.getTime();
+  const todayStart = startOfDay(now);
+  const eventDay = startOfDay(event.startsAt);
+
+  // Ongoing event (even if it started yesterday) or starting today
+  if ((event.startsAt.getTime() <= nowMs && event.endsAt.getTime() >= nowMs) || eventDay === todayStart) {
+    return 'Today';
+  }
+
+  // Started yesterday or earlier, already ended, still within the photo window
+  if (eventDay < todayStart) {
+    return 'Still open'; // or 'Recent'
+  }
+
+  if (eventDay === todayStart + DAY_MS) {
+    return 'Tomorrow';
+  }
+
+  const thisWeek = startOfWeekMonday(now);
+  const nextWeek = thisWeek + 7 * DAY_MS;
+  const twoWeeks = thisWeek + 14 * DAY_MS;
+
+  if (eventDay < nextWeek) return 'This week';
+  if (eventDay < twoWeeks) return 'Next week';
+  return 'Later';
 }

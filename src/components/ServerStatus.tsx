@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import { ListSkeleton, PosterSkeleton } from '@/components/Skeleton';
 import { useEvents } from '@/context/EventsContext';
 import { colors, sizes } from '@/theme';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
-// Caricamento con segnaposto (skeleton) invece della rotellina, e errori con "Try again".
-// Il segnaposto compare solo se l'attesa supera ~0,7 secondi (sotto la soglia crea solo confusione),
-// e dopo qualche secondo spiega che il server si sta svegliando.
+// Skeleton loading placeholders instead of a spinner, and error states with a "Try again" button.
+// The placeholder only appears if loading takes more than ~0.7 seconds (below that, it just causes visual clutter),
+// and after a few seconds it explains that the server is waking up.
 export function ServerStatus({ variant = 'list' }: { variant?: 'poster' | 'list' }) {
   const { loading, error, reload } = useEvents();
   const [show, setShow] = useState(false);

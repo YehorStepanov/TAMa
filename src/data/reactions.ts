@@ -1,6 +1,6 @@
 import type { ApiEmoji } from '@/lib/api';
 
-// Le cinque reazioni: l'emoji mostrata nell'app e il nome che il server si aspetta.
+// The five reactions: the emoji displayed in the app and the name that the server expects.
 export const REACTIONS: { emoji: string; api: ApiEmoji }[] = [
   { emoji: '🔥', api: 'Fire' },
   { emoji: '😂', api: 'Laughing' },

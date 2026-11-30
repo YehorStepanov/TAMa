@@ -1,9 +1,9 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useEvents } from '@/context/EventsContext';
 import type { EventItem } from '@/data/events';
 import { colors, r } from '@/theme';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
-// Un ricordo: la tua foto, in grande, con solo il titolo dell'evento. Toccandola si vedono sfida e reazioni.
+// A memory: your photo, in large, with only the event title. Tapping it shows the challenge and reactions.
 export function MemoryCard({ event, onPress }: { event: EventItem; onPress: () => void }) {
   const { photoFor } = useEvents();
   const photo = photoFor(event.id);

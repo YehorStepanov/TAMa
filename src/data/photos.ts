@@ -1,10 +1,10 @@
 import type { ApiPhoto } from '@/lib/api';
 
-// Una foto di un altro partecipante, pronta per essere mostrata.
+// A photo from another participant, ready to be displayed.
 export type Instant = {
-  key: string; // id della foto sul server (serve per le reazioni)
-  full: string; // immagine intera
-  thumb: string; // miniatura quadrata
+  key: string; // photo ID on the server (used for reactions)
+  full: string; // full-size image
+  thumb: string; // square thumbnail
 };
 
 export function fromApiPhoto(p: ApiPhoto): Instant {

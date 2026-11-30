@@ -1,8 +1,8 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
 import { openDirections } from '@/lib/maps';
 import { colors } from '@/theme';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
-// L'indirizzo è un link: un tocco e si apre direttamente Google Maps con le indicazioni.
+// Tapping the address opens directions directly in Google Maps.
 export function AddressLink({ address, label }: { address: string; label?: string }) {
   return (
     <Pressable

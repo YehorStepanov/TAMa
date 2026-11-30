@@ -1,18 +1,18 @@
+import { AppButton } from '@/components/AppButton';
+import { FadeInView } from '@/components/FadeInView';
+import { Screen } from '@/components/Screen';
+import { useEvents } from '@/context/EventsContext';
+import { colors, r, sizes } from '@/theme';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { AppButton } from '@/components/AppButton';
-import { Screen } from '@/components/Screen';
-import { FadeInView } from '@/components/FadeInView';
-import { useEvents } from '@/context/EventsContext';
-import { colors, sizes, r } from '@/theme';
 
 export default function RewardScreen() {
   const { id, points, challenge } = useLocalSearchParams<{ id: string; points?: string; challenge?: string }>();
   const { allEvents, streak } = useEvents();
   const event = allEvents.find((e) => e.id === id);
 
-  // Il segno di spunta compare crescendo, con un rimbalzo molto leggero.
+  // Checkmark scales in with a very slight bounce.
   const pop = useRef(new Animated.Value(0.6)).current;
   const fade = useRef(new Animated.Value(0)).current;
   useEffect(() => {

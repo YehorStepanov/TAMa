@@ -1,10 +1,10 @@
+import { colors } from '@/theme';
+import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
-import { colors } from '@/theme';
 
-// Lo sfondo sfumato di tutta l'app.
+// App-wide gradient background.
 export function Screen({ children, edges = ['top'], style }: { children: ReactNode; edges?: Edge[]; tabs?: boolean; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={styles.root}>
@@ -16,7 +16,7 @@ export function Screen({ children, edges = ['top'], style }: { children: ReactNo
   );
 }
 
-// Lo spazio da lasciare in fondo alle liste scorrevoli.
+// Bottom spacing to leave at the end of scrollable lists.
 export function useTabSpace(): number {
   return 16;
 }

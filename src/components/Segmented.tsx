@@ -1,9 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, r } from '@/theme';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 type Option<T extends string> = { key: T; label: string; sub?: string };
 
-// Selettore a più scelte (per esempio la difficoltà). Ogni scelta è alta almeno 56 px.
+// Multi-option selector (e.g. difficulty). Each option is at least 56 px tall.
 export function Segmented<T extends string>({
   options,
   value,

@@ -1,22 +1,22 @@
+import { OngoingSheet } from '@/components/OngoingSheet';
+import { EventsProvider } from '@/context/EventsContext';
+import { colors } from '@/theme';
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
+import { View } from 'react-native';
 
-// Se per qualche motivo questo modulo nativo manca, l'app parte lo stesso (senza nascondere i tasti di Android).
+// If this native module is missing for any reason, let the app boot anyway (just without hiding Android's navigation bar).
 let HideNavigationBar: ComponentType<{ hidden?: boolean }> | null = null;
 try {
   HideNavigationBar = require('expo-navigation-bar').NavigationBar;
 } catch {
   HideNavigationBar = null;
 }
-import { View } from 'react-native';
-import { OngoingSheet } from '@/components/OngoingSheet';
-import { EventsProvider } from '@/context/EventsContext';
-import { colors } from '@/theme';
 
 export default function RootLayout() {
   return (
     <EventsProvider>
-      {/* Android: nasconde i tasti di sistema in basso; compaiono scorrendo dal basso verso l'alto. */}
+      {/* Android: hide the bottom system nav bar; swiping up from the bottom edge brings it back. */}
       {HideNavigationBar ? <HideNavigationBar hidden /> : null}
       <View style={{ flex: 1 }}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>

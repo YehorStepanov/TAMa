@@ -1,23 +1,26 @@
-import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
 import { AppButton } from '@/components/AppButton';
 import { useEvents } from '@/context/EventsContext';
 import { colors, r } from '@/theme';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-// All'apertura dell'app: se un evento che hai salvato è in corso, te lo ricorda.
+// On app launch: if any saved events are currently happening, remind the user about the earliest one.
 export function OngoingSheet() {
   const { allEvents, isOnMyPage, isCompleted, loading } = useEvents();
-  const [seen, setSeen] = useState<string[]>([]);
+  const [dismissed, setDismissed] = useState(false);
 
   const now = Date.now();
-  const ongoing = allEvents.find(
-    (e) => isOnMyPage(e.id) && e.startsAt.getTime() <= now && now <= e.endsAt.getTime() && !isCompleted(e.id) && !seen.includes(e.id),
-  );
-  const visible = !!ongoing && !loading;
+  const ongoingList = allEvents
+    .filter((e) => isOnMyPage(e.id) && e.startsAt.getTime() <= now && now <= e.endsAt.getTime() && !isCompleted(e.id))
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+
+  const ongoing = ongoingList[0];
+  const extraCount = ongoingList.length - 1;
+  const visible = !!ongoing && !loading && !dismissed;
 
   function close() {
-    if (ongoing) setSeen((s) => [...s, ongoing.id]);
+    setDismissed(true);
   }
 
   return (
@@ -33,6 +36,11 @@ export function OngoingSheet() {
             <Text style={styles.text}>
               {ongoing.place} · until {ongoing.endClock}. Ready for your challenge?
             </Text>
+            {extraCount > 0 && (
+              <Text style={styles.extra}>
+                +{extraCount} {extraCount === 1 ? 'more event' : 'more events'} happening now
+              </Text>
+            )}
             <AppButton
               label="Take the challenge"
               onPress={() => {
@@ -55,4 +63,5 @@ const styles = StyleSheet.create({
   badge: { fontSize: 13, fontWeight: '700', letterSpacing: 0.8, color: colors.accent },
   title: { fontSize: 26, fontWeight: '700', color: colors.text },
   text: { fontSize: 16, lineHeight: 23, color: colors.muted },
+  extra: { fontSize: 14, fontWeight: '600', color: colors.primary },
 });

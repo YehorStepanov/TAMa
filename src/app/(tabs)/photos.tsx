@@ -1,17 +1,17 @@
-import { useCallback, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
 import { MemoryCard } from '@/components/MemoryCard';
 import { Screen, useTabSpace } from '@/components/Screen';
 import { useEvents } from '@/context/EventsContext';
 import type { EventItem } from '@/data/events';
 import { fromApiPhoto, type Instant } from '@/data/photos';
 import { getEventPhotos } from '@/lib/api';
-import { colors, sizes, r } from '@/theme';
+import { colors, r, sizes } from '@/theme';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 const ROTATIONS = ['-8deg', '6deg', '0deg'];
 
-// Una "pila" di foto degli altri partecipanti, un po' inclinate.
+// A "stack" of photos from other participants, slightly tilted.
 function EventStack({ event }: { event: EventItem }) {
   const [photos, setPhotos] = useState<Instant[] | null>(null);
 
@@ -27,7 +27,7 @@ function EventStack({ event }: { event: EventItem }) {
     }, [event.id]),
   );
 
-  const shown = (photos ?? []).slice(0, 3).reverse(); // l'ultima disegnata resta sopra
+  const shown = (photos ?? []).slice(0, 3).reverse(); // the last one drawn remains on top
 
   return (
     <Pressable
@@ -52,7 +52,7 @@ function EventStack({ event }: { event: EventItem }) {
   );
 }
 
-// Photos: prima le TUE foto (grandi, con sfida e reazioni), poi le foto degli altri partecipanti dei tuoi eventi.
+// Photos: YOUR photos first (large, with challenge and reactions), followed by other attendees' photos from your events.
 export default function PhotosScreen() {
   const { attendedEvents, refreshMyPhotos } = useEvents();
   const tabSpace = useTabSpace();

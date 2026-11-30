@@ -1,18 +1,18 @@
-import { useRef, useState } from 'react';
-import { FlatList, Modal, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { EventCard } from '@/components/EventCard';
 import { FadeInView } from '@/components/FadeInView';
 import { Screen, useTabSpace } from '@/components/Screen';
 import { ServerStatus } from '@/components/ServerStatus';
 import { SmallButton } from '@/components/SmallButton';
-import { SwipeRow } from '@/components/SwipeRow';
 import { StatChips } from '@/components/StatChips';
 import { PosterFace, SwipeCard, type SwipeCardHandle } from '@/components/SwipeCard';
+import { SwipeRow } from '@/components/SwipeRow';
 import { useEvents } from '@/context/EventsContext';
 import type { EventItem } from '@/data/events';
-import { colors, sizes, r } from '@/theme';
+import { eventTimeLabel } from '@/lib/format';
+import { colors, r, sizes } from '@/theme';
+import { router } from 'expo-router';
+import { useRef, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 type Step = { id: string; added: boolean };
 type Mode = 'swipe' | 'list';
@@ -21,26 +21,20 @@ function openEvent(id: string) {
   router.push({ pathname: '/mission', params: { id } });
 }
 
-// Discover: la schermata principale. Sfoglia gli eventi come carte da trascinare, in lista o sulla mappa.
+// Discover: main screen. Browse events as swipeable cards or in a list.
 export default function DiscoverScreen() {
   const { visibleEvents, allEvents, loading, error, refresh, refreshing, isOnMyPage, addToMyPage, removeFromMyPage } = useEvents();
   const tabSpace = useTabSpace();
   const [mode, setMode] = useState<Mode>('swipe');
-  const [pickedDay, setPickedDay] = useState<string>('All');
-  const [menu, setMenu] = useState(false);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [history, setHistory] = useState<Step[]>([]);
   const cardRef = useRef<SwipeCardHandle>(null);
 
-  // Eventi non ancora scaduti (si vedono anche quelli di ieri); i giorni disponibili per il menu in alto.
-  const days = Array.from(new Set(visibleEvents.map((e) => e.day)));
-  const day = days.includes(pickedDay) ? pickedDay : 'All';
-  const shown = day === 'All' ? visibleEvents : visibleEvents.filter((e) => e.day === day);
-
-  // Il mazzo: quelli che non ho ancora aggiunto né saltato.
-  const deck = shown.filter((e) => !isOnMyPage(e.id) && !skipped.includes(e.id));
+  // The deck: events I haven't added or skipped yet.
+  const deck = visibleEvents.filter((e) => !isOnMyPage(e.id) && !skipped.includes(e.id));
   const current = deck[0];
   const next = deck[1];
+  const headerTitle = mode === 'swipe' && current ? eventTimeLabel(current) : 'Discover';
 
   function handleSwiped(dir: 'left' | 'right') {
     if (!current) return;
@@ -68,10 +62,7 @@ export default function DiscoverScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Choose a day" onPress={() => setMenu(true)} style={styles.dayButton}>
-          <Text style={styles.title}>{day === 'All' ? 'Upcoming' : day}</Text>
-          <Ionicons name="chevron-down" size={22} color={colors.text} />
-        </Pressable>
+        <Text style={styles.title}>{headerTitle}</Text>
         <StatChips />
       </View>
       <View style={styles.modes}>
@@ -99,10 +90,10 @@ export default function DiscoverScreen() {
             ) : (
               <View style={styles.done}>
                 <Text style={{ fontSize: 56 }}>🎉</Text>
-                <Text style={styles.doneTitle}>{shown.length === 0 ? 'Nothing here yet' : "You've seen them all!"}</Text>
+                <Text style={styles.doneTitle}>{visibleEvents.length === 0 ? 'Nothing here yet' : "You've seen them all!"}</Text>
                 <Text style={styles.doneText}>
-                  {shown.length === 0
-                    ? 'No events on this day. Try another day, or check back soon.'
+                  {visibleEvents.length === 0
+                    ? 'No events right now. Check back soon.'
                     : 'Changed your mind? Tap the ↩ button to bring back the last one, or switch to List to see everything.'}
                 </Text>
                 {skipped.length > 0 && (
@@ -148,7 +139,7 @@ export default function DiscoverScreen() {
                   <EventCard
                     event={item}
                     showDay
-                    note={added ? '✓ In your events' : skipped.includes(item.id) ? 'Skipped' : undefined}
+                    note={added ? '✓ In your events' : skipped.includes(item.id) ? 'Skipped' : eventTimeLabel(item)}
                     noteTone={added ? 'done' : 'info'}
                     onPress={() => openEvent(item.id)}
                   />
@@ -158,25 +149,6 @@ export default function DiscoverScreen() {
           }}
         />
       )}
-
-      <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setMenu(false)}>
-          <View style={styles.menu}>
-            {['All', ...days].map((d) => (
-              <Pressable
-                key={d}
-                accessibilityRole="button"
-                onPress={() => {
-                  setPickedDay(d);
-                  setMenu(false);
-                }}
-                style={styles.menuItem}>
-                <Text style={[styles.menuText, d === day && { color: colors.primary, fontWeight: '700' }]}>{d === 'All' ? 'All upcoming events' : d}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
     </Screen>
   );
 }
@@ -195,9 +167,8 @@ function ActionPill({ label, filled = false, disabled = false, onPress }: { labe
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: sizes.margin, paddingTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  header: { paddingHorizontal: sizes.margin, paddingTop: 12, minHeight: sizes.minTouch + 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   place: { fontSize: 16, fontWeight: '600', color: colors.muted },
-  dayButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: sizes.minTouch, alignSelf: 'flex-start' },
   title: { fontSize: 32, fontWeight: '700', color: colors.text },
   modes: { flexDirection: 'row', marginHorizontal: sizes.margin, marginBottom: 12, backgroundColor: 'rgba(255,255,255,0.45)', borderRadius: r(999), padding: 3 },
   modeBtn: { flex: 1, minHeight: 44, borderRadius: r(999), alignItems: 'center', justifyContent: 'center' },
@@ -220,8 +191,4 @@ const styles = StyleSheet.create({
   undo: { width: 52, height: 52, borderRadius: r(26), borderWidth: 1.5, borderColor: colors.glassBorder, backgroundColor: 'rgba(255,255,255,0.5)', alignItems: 'center', justifyContent: 'center' },
   undoText: { fontSize: 22, color: colors.muted },
   empty: { fontSize: 16, color: colors.muted, textAlign: 'center', padding: 32, lineHeight: 23 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.25)', justifyContent: 'flex-start', paddingTop: 110, paddingHorizontal: sizes.margin },
-  menu: { backgroundColor: colors.surface, borderRadius: r(sizes.radius), paddingVertical: 6, alignSelf: 'flex-start', minWidth: 220, elevation: 8 },
-  menuItem: { minHeight: sizes.minTouch, justifyContent: 'center', paddingHorizontal: 20 },
-  menuText: { fontSize: 17, color: colors.text },
 });

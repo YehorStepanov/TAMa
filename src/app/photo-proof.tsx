@@ -1,22 +1,21 @@
-import { useState } from 'react';
-import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
-import * as ImagePicker from 'expo-image-picker';
 import { AppButton } from '@/components/AppButton';
-import { Screen } from '@/components/Screen';
 import { FadeInView } from '@/components/FadeInView';
-import { useEvents } from '@/context/EventsContext';
+import { Screen } from '@/components/Screen';
 import { VIDEO_UPLOAD_ENABLED } from '@/config';
+import { useEvents } from '@/context/EventsContext';
 import { MAX_VIDEO_SECONDS, type ChallengeType, type Level } from '@/data/challenges';
 import { photoStatus } from '@/data/events';
 import { ApiError } from '@/lib/api';
-import { colors, sizes, r } from '@/theme';
+import { colors, r, sizes } from '@/theme';
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 type Picked = { uri: string; kind: 'image' | 'video' };
 
-// Anteprima video (solo se il modulo c'è). Per ora i video non vengono inviati, vedi VIDEO_UPLOAD_ENABLED.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// Video preview
 let Video: any = null;
 try {
   Video = require('expo-video');
@@ -46,7 +45,7 @@ export default function PhotoProofScreen() {
   const event = allEvents.find((e) => e.id === id);
   const [picked, setPicked] = useState<Picked | null>(null);
 
-  // Cosa chiede la sfida: solo foto, solo video, oppure indifferente.
+  // Media type required by the challenge: photo only, video only, or either.
   const wantsVideo = media === 'video';
   const allowsVideo = media === 'video' || media === 'any';
 
@@ -79,7 +78,7 @@ export default function PhotoProofScreen() {
   }
 
   async function pickFromGallery() {
-    const types: ImagePicker.MediaType[] = media === 'video' ? ['videos'] : media === 'any' ? ['images', 'videos'] : ['images'];
+    const types: ImagePicker.MediaType[] = media === 'video' ? ['videos'] : ['images', 'videos'];
     remember(await ImagePicker.launchImageLibraryAsync({ mediaTypes: types, quality: 0.7 }));
   }
 
@@ -100,6 +99,7 @@ export default function PhotoProofScreen() {
         challenge: challenge ?? '',
         type: (type as ChallengeType) ?? 'solo',
         level: (level as Level) ?? 'medium',
+        kind: picked.kind,
       });
       router.replace({ pathname: '/reward', params: { id: event.id, points: String(pts), challenge: challenge ?? '' } });
     } catch (e) {

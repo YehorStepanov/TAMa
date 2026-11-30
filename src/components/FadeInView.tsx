@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, Easing } from 'react-native';
 
-// Compare con una dissolvenza morbida e un piccolo scorrimento verso l'alto. `index` scagliona l'ingresso.
-// Cambiando la `key` del componente l'animazione riparte (utile quando il contenuto cambia).
+// Fades in smoothly with a slight upward slide. `index` staggers the entrance.
+// Changing the component's `key` restarts the animation (useful when content changes).
 export function FadeInView({ children, index = 0, distance = 20 }: { children: ReactNode; index?: number; distance?: number }) {
   const value = useRef(new Animated.Value(0)).current;
   useEffect(() => {

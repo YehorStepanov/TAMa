@@ -7,14 +7,13 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 type Props = {
   event: EventItem;
   showDay?: boolean;
-  note?: string; // una breve etichetta su una riga, per esempio "Done ✓"
-  noteTone?: 'live' | 'done' | 'todo' | 'info'; // il colore dell'etichetta
-  showAddress?: boolean; // non più usato: l'indirizzo non è più un link nelle card (si toccava per sbaglio)
-  onPress?: () => void; // se presente, tutta la card è cliccabile
-  right?: ReactNode; // per esempio il pulsante tondo Add / Remove: sta a destra, al centro
+  note?: string; // short single-line badge label, e.g. "Done ✓"
+  noteTone?: 'live' | 'done' | 'todo' | 'info'; // the color of the badge
+  onPress?: () => void; // if present, the entire card is tappable
+  right?: ReactNode; // for example the round Add / Remove button: positioned on the right, centered
 };
 
-// La card di un evento: miniatura, testi e azione sulla stessa riga, senza spazi vuoti.
+// The card for an event: thumbnail, text, and action on the same line, without empty space.
 export function EventCard({ event, showDay = false, note, noteTone = 'info', onPress, right }: Props) {
   const when = showDay ? `${event.day} · ${event.time}` : event.time;
   return (
@@ -51,7 +50,7 @@ export function EventCard({ event, showDay = false, note, noteTone = 'info', onP
 }
 
 const BADGE = {
-  live: { backgroundColor: 'rgba(180,83,42,0.16)' },
+  live: { backgroundColor: colors.accentBg },
   done: { backgroundColor: colors.successBg },
   todo: { backgroundColor: 'rgba(75,95,201,0.16)' },
   info: { backgroundColor: 'rgba(22,33,44,0.08)' },
