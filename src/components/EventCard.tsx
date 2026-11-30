@@ -50,7 +50,7 @@ export function EventCard({ event, showDay = false, note, noteTone = 'info', onP
 }
 
 const BADGE = {
-  live: { backgroundColor: 'rgba(180,83,42,0.16)' },
+  live: { backgroundColor: colors.accentBg },
   done: { backgroundColor: colors.successBg },
   todo: { backgroundColor: 'rgba(75,95,201,0.16)' },
   info: { backgroundColor: 'rgba(22,33,44,0.08)' },

@@ -14,8 +14,9 @@ export const colors = {
   success: '#1F9D55',
   successBg: '#DDF5E7',
   successText: '#14703C',
-  danger: '#C0392B', // remove / delete
-  accent: '#B4532A', // terracotta: used only for "happening now"
+danger: '#C0392B', // remove / delete
+  accent: '#854D0E', // warm amber text for "happening now"
+  accentBg: '#FEF3C7', // soft gold background for "happening now"
   night: '#161C21', // dark background for the photo viewer
   tint: '#E4E9F7', // thumbnail background when the cover photo is missing
   sand: '#E9E1D0',
