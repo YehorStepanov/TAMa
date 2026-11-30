@@ -1,27 +1,28 @@
+import { pointsFor, type ChallengeType, type Level } from '@/data/challenges';
+import { fromApi, isVisible, type EventItem } from '@/data/events';
+import { ApiError, addReaction, getEvents, getMyPhotos, uploadPhoto, type ApiEmoji, type ApiPhoto } from '@/lib/api';
+import { POINTS_PER_REACTION, weeklyStreak } from '@/lib/stats';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
-import { fromApi, isVisible, type EventItem } from '@/data/events';
-import { pointsFor, type ChallengeType, type Level } from '@/data/challenges';
-import { ApiError, addReaction, getEvents, getMyPhotos, uploadPhoto, type ApiEmoji, type ApiPhoto } from '@/lib/api';
-import { POINTS_PER_REACTION, weeklyStreak } from '@/lib/stats';
 
-// Quello che il server non salva (e che serve anche dopo che la foto è stata cancellata dal server, cioè dopo 24 ore).
-export type SubmissionMeta = { challenge: string; type: ChallengeType; level: Level };
+// Data the server doesn't store (and that is still needed after the photo is deleted from the server, i.e., after 24 hours).
+export type SubmissionMeta = { challenge: string; type: ChallengeType; level: Level; kind?: 'image' | 'video'; };
 
 type Stored = SubmissionMeta & {
-  localUri?: string; // copia della mia foto sul telefono
+  localUri?: string; // Local copy of my photo on the phone
   createdAt: string;
   reactions: number;
   breakdown?: Partial<Record<ApiEmoji, number>>;
 };
 
-// La mia foto di un evento: viene dal server finché esiste (24 ore), poi dalla copia sul telefono.
+// My photo for an event: comes from the server while it exists (24 hours), then from the local copy on the phone.
 export type MyPhoto = {
   eventId: string;
   uri: string;
   thumb: string;
+  kind?: 'image' | 'video';
   createdAt: string;
   reactions: number;
   breakdown?: Partial<Record<ApiEmoji, number>>;
@@ -29,26 +30,27 @@ export type MyPhoto = {
 
 type EventsValue = {
   allEvents: EventItem[];
-  visibleEvents: EventItem[]; // senza quelli finiti da più di due giorni
+  visibleEvents: EventItem[]; // excluding those that ended more than 24 hours ago
   loading: boolean;
   error: string | null;
   reload: () => Promise<void>;
-  refresh: () => Promise<void>; // aggiornamento a mano (tirando giù la lista)
+  refresh: () => Promise<void>; // manual reload (pull-to-refresh)
+  refreshMyPhotos: () => Promise<void>;
   refreshing: boolean;
 
-  points: number; // punti veri: sfide fatte + 5 per ogni reazione ricevuta
-  streak: number; // settimane di fila con almeno una sfida
-  pointsFor: (eventId: string) => number; // punti guadagnati con la sfida di quell'evento (sfida + reazioni)
-  myReaction: (photoId: string) => ApiEmoji | undefined; // la mia reazione a una foto (una sola)
+  points: number; // points: completed challenges + 5 for each reaction received
+  streak: number; // weeks in a row with at least one challenge
+  pointsFor: (eventId: string) => number; // points earned with the challenge for that event (challenge + reactions)
+  myReaction: (photoId: string) => ApiEmoji | undefined; // my reaction to a photo (only one)
   react: (photoId: string, emoji: ApiEmoji) => void;
 
-  myEvents: EventItem[]; // salvati, in ordine di data
+  myEvents: EventItem[]; // saved events, sorted by date
   isOnMyPage: (id: string) => boolean;
   addToMyPage: (id: string) => void;
   removeFromMyPage: (id: string) => void;
 
-  isCompleted: (eventId: string) => boolean; // ho già inviato la foto di questo evento
-  attendedEvents: EventItem[]; // gli eventi di cui ho inviato la foto, dal più recente
+  isCompleted: (eventId: string) => boolean; // I have already submitted the photo for this event
+  attendedEvents: EventItem[]; // the events for which I have submitted a photo, most recent first
   photoFor: (eventId: string) => MyPhoto | undefined;
   metaFor: (eventId: string) => SubmissionMeta | undefined;
   submitPhoto: (eventId: string, uri: string, meta: SubmissionMeta) => Promise<void>;
@@ -61,13 +63,13 @@ export function EventsProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [myIds, setMyIds] = useState<string[]>([]);
-  const [myPhotos, setMyPhotos] = useState<ApiPhoto[]>([]); // quello che il server ha ancora (24 ore)
-  const [stored, setStored] = useState<Record<string, Stored>>({}); // quello che resta sul telefono per sempre
+  const [myPhotos, setMyPhotos] = useState<ApiPhoto[]>([]); // what the server has still (24 hours)
+  const [stored, setStored] = useState<Record<string, Stored>>({}); // what remains on the phone
   const [reactions, setReactions] = useState<Record<string, ApiEmoji>>({});
   const [refreshing, setRefreshing] = useState(false);
   const busy = useRef(false);
 
-  // 'initial' mostra il caricamento, 'manual' la rotellina del "tira per aggiornare", 'quiet' aggiorna in silenzio.
+  // 'initial' shows the loading state, 'manual' shows the pull-to-refresh spinner, 'quiet' updates silently.
   const load = useCallback(async (mode: 'initial' | 'manual' | 'quiet') => {
     if (busy.current) return;
     busy.current = true;
@@ -91,8 +93,16 @@ export function EventsProvider({ children }: { children: ReactNode }) {
   }, []);
   const reload = useCallback(() => load('initial'), [load]);
   const refresh = useCallback(() => load('manual'), [load]);
+  const refreshMyPhotos = useCallback(async () => {
+    try {
+      const photos = await getMyPhotos();
+      setMyPhotos(photos);
+    } catch {
+      // silent background refresh
+    }
+  }, []);
 
-  // Aggiorna gli eventi da soli: ogni minuto, e ogni volta che torni nell'app.
+  // Auto-refresh events: every minute, and whenever returning to the app.
   useEffect(() => {
     const timer = setInterval(() => load('quiet'), 60000);
     const sub = AppState.addEventListener('change', (state) => {
@@ -104,7 +114,7 @@ export function EventsProvider({ children }: { children: ReactNode }) {
     };
   }, [load]);
 
-  // All'avvio: recupero i dati salvati sul telefono e chiedo gli eventi al server.
+  // On startup: load saved data from the phone and fetch events from the server.
   useEffect(() => {
     AsyncStorage.multiGet(['myIds', 'records', 'reactions'])
       .then((pairs) => {
@@ -114,14 +124,14 @@ export function EventsProvider({ children }: { children: ReactNode }) {
           if (get('records')) setStored(JSON.parse(get('records')!));
           if (get('reactions')) setReactions(JSON.parse(get('reactions')!));
         } catch {
-          // dati rovinati: si riparte da zero
+          // corrupted data: start from scratch
         }
       })
       .catch(() => undefined);
     load('initial');
   }, [load]);
 
-  // Quando il server ha una mia foto, ne tengo sul telefono le reazioni più alte e la data: servono anche dopo le 24 ore.
+  // When the server has one of my photos, save its peak reactions and timestamp locally: needed even after 24 hours.
   useEffect(() => {
     if (myPhotos.length === 0) return;
     setStored((prev) => {
@@ -163,6 +173,7 @@ export function EventsProvider({ children }: { children: ReactNode }) {
       eventId: id,
       uri: server?.image_url ?? local?.localUri ?? '',
       thumb: server?.thumb_url ?? local?.localUri ?? '',
+      kind: local?.kind,
       createdAt: server?.created_at ?? local?.createdAt ?? '',
       reactions: Math.max(server?.reactions_count ?? 0, local?.reactions ?? 0),
       breakdown: server?.reactions ?? local?.breakdown,
@@ -180,17 +191,18 @@ export function EventsProvider({ children }: { children: ReactNode }) {
     error,
     reload,
     refresh,
+    refreshMyPhotos,
     refreshing,
     points,
     streak,
     pointsFor: eventPoints,
     myReaction: (photoId) => reactions[photoId],
     react: (photoId, emoji) => {
-      if (reactions[photoId] === emoji) return; // la stessa reazione non conta una seconda volta
+      if (reactions[photoId] === emoji) return; // the same reaction doesn't count twice
       const next = { ...reactions, [photoId]: emoji };
       setReactions(next);
       AsyncStorage.setItem('reactions', JSON.stringify(next));
-      addReaction(photoId, emoji).catch(() => undefined); // il server tiene una sola reazione per persona (da concordare col backend)
+      addReaction(photoId, emoji).catch(() => undefined); // the server keeps only one reaction per person 
     },
     myEvents: allEvents.filter((e) => myIds.includes(e.id) && isVisible(e)).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()),
     isOnMyPage: (id) => myIds.includes(id),
@@ -201,17 +213,18 @@ export function EventsProvider({ children }: { children: ReactNode }) {
     photoFor,
     metaFor: (id) => (stored[id]?.challenge ? { challenge: stored[id].challenge, type: stored[id].type, level: stored[id].level } : undefined),
     submitPhoto: async (eventId, uri, m) => {
-      const photo = await uploadPhoto(eventId, uri); // se è già stata inviata il server risponde 409
-      // Tengo una copia della foto sul telefono: il server la cancella dopo 24 ore, ma io voglio rivederla.
+      const photo = await uploadPhoto(eventId, uri, m.kind); // if it has already been submitted, the server responds with 409
+      // I keep a copy of the photo on the phone: the server deletes it after 24 hours, but I want to see it later.
       let localUri = uri;
       try {
         const dir = `${FileSystem.documentDirectory}photos/`;
         await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
-        const target = `${dir}${eventId}.jpg`;
+        const ext = m.kind === 'video' ? 'mp4' : 'jpg';
+        const target = `${dir}${eventId}.${ext}`;
         await FileSystem.copyAsync({ from: uri, to: target });
         localUri = target;
       } catch {
-        // se la copia non riesce uso la foto originale
+        // if the copy fails, use the original photo
       }
       const next = { ...stored, [eventId]: { ...m, localUri, createdAt: photo.created_at, reactions: 0 } };
       setStored(next);

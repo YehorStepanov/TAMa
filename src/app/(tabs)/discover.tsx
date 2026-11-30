@@ -1,18 +1,18 @@
-import { useRef, useState } from 'react';
-import { FlatList, Modal, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { EventCard } from '@/components/EventCard';
 import { FadeInView } from '@/components/FadeInView';
 import { Screen, useTabSpace } from '@/components/Screen';
 import { ServerStatus } from '@/components/ServerStatus';
 import { SmallButton } from '@/components/SmallButton';
-import { SwipeRow } from '@/components/SwipeRow';
 import { StatChips } from '@/components/StatChips';
 import { PosterFace, SwipeCard, type SwipeCardHandle } from '@/components/SwipeCard';
+import { SwipeRow } from '@/components/SwipeRow';
 import { useEvents } from '@/context/EventsContext';
 import type { EventItem } from '@/data/events';
-import { colors, sizes, r } from '@/theme';
+import { colors, r, sizes } from '@/theme';
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { useRef, useState } from 'react';
+import { FlatList, Modal, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 type Step = { id: string; added: boolean };
 type Mode = 'swipe' | 'list';
@@ -21,7 +21,7 @@ function openEvent(id: string) {
   router.push({ pathname: '/mission', params: { id } });
 }
 
-// Discover: la schermata principale. Sfoglia gli eventi come carte da trascinare, in lista o sulla mappa.
+// Discover: main screen. Browse events as swipeable cards or in a list
 export default function DiscoverScreen() {
   const { visibleEvents, allEvents, loading, error, refresh, refreshing, isOnMyPage, addToMyPage, removeFromMyPage } = useEvents();
   const tabSpace = useTabSpace();
@@ -32,12 +32,12 @@ export default function DiscoverScreen() {
   const [history, setHistory] = useState<Step[]>([]);
   const cardRef = useRef<SwipeCardHandle>(null);
 
-  // Eventi non ancora scaduti (si vedono anche quelli di ieri); i giorni disponibili per il menu in alto.
+  // Active events (including yesterday's); available days for the top menu.
   const days = Array.from(new Set(visibleEvents.map((e) => e.day)));
   const day = days.includes(pickedDay) ? pickedDay : 'All';
   const shown = day === 'All' ? visibleEvents : visibleEvents.filter((e) => e.day === day);
 
-  // Il mazzo: quelli che non ho ancora aggiunto né saltato.
+  // The deck: events I haven't added or skipped yet.
   const deck = shown.filter((e) => !isOnMyPage(e.id) && !skipped.includes(e.id));
   const current = deck[0];
   const next = deck[1];

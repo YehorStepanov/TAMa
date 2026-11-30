@@ -1,8 +1,8 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { colors, r, sizes } from '@/theme';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, sizes, r } from '@/theme';
+import { Pressable, StyleSheet } from 'react-native';
 
-// Il pulsante tondo dentro una card (aggiungi / togli): piccolo, ma alto 48 px, e non ruba spazio al testo.
+// Round card button (add / remove): compact, 48 px tall, without crowding the text.
 export function CardAction({ tone, label, onPress }: { tone: 'add' | 'remove'; label: string; onPress: () => void }) {
   const add = tone === 'add';
   return (

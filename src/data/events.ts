@@ -1,30 +1,64 @@
+import type { Challenge, ChallengeType, Level } from '@/data/challenges';
 import type { ApiEvent } from '@/lib/api';
 import { clock, dayLabel, eventTime, shortDate } from '@/lib/format';
+
+type ApiChallenge = {
+  text: string;
+  type: ChallengeType;
+  difficulty?: Level;
+  level?: Level;
+  media?: 'photo' | 'video' | 'any';
+};
 
 export type EventItem = {
   id: string;
   title: string;
   emoji: string;
   description: string;
-  category: string; // il tag (tipo di evento)
+  category: string; // il tag (type of the event)
   coverUrl: string | null;
   day: string; // 'Today', 'Tomorrow', 'Sat 29/11'
-  time: string; // '7–9 PM' (o, se dura più giorni, '11 AM → Sat 28/11, 10 PM')
+  time: string; // '7–9 PM' (or, if spanning multiple days, '11 AM → Sat 28/11, 10 PM')
   startClock: string; // '7 PM'
   endClock: string; // '9 PM'
   startsAt: Date;
   endsAt: Date;
-  photoWindowHours: number; // ore (dopo la fine) in cui si può ancora inviare la foto: di solito 24
+  photoWindowHours: number; // hours after the event ends during which photos can still be submitted: 24
   place: string;
-  address: string; // usato per aprire Google Maps
+  address: string; // used to open Google Maps
   lat: number;
   lng: number;
+  challenges: Challenge[];
 };
 
-// Trasforma un evento del server nel formato usato dall'app.
+function parseChallenges(raw: unknown): Challenge[] {
+  let list: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+
+  return list
+    .filter((c): c is ApiChallenge => Boolean(c && typeof c === 'object' && typeof (c as ApiChallenge).text === 'string'))
+    .map((c) => ({
+      text: c.text,
+      type: c.type === 'group' ? 'group' : 'solo',
+      level: c.difficulty ?? c.level ?? 'medium',
+      media: c.media ?? 'any',
+      custom: true,
+    }));
+}
+
+// Transforms a server event into the format used by the app.
 export function fromApi(e: ApiEvent): EventItem {
   const startsAt = new Date(e.starts_at);
   const endsAt = new Date(e.ends_at);
+  const rawChallenges = (e as ApiEvent & { challenges?: unknown }).challenges;
+
   return {
     id: e._id,
     title: e.title,
@@ -43,13 +77,14 @@ export function fromApi(e: ApiEvent): EventItem {
     address: e.address,
     lat: e.lat,
     lng: e.lng,
+    challenges: parseChallenges(rawChallenges),
   };
 }
 
 const HOUR = 60 * 60 * 1000;
 
-// Un evento resta visibile per almeno 2 giorni dopo la fine (si vedono anche quelli di ieri),
-// o più a lungo se la sua finestra per le foto è più lunga (per esempio un viaggio di più giorni).
+// An event remains visible for at least 24 hours after it ends (even the ones from yesterday),
+// or longer if its photo window is extended (for example, a multi-day trip).
 export function isVisible(e: EventItem, now = Date.now()): boolean {
   const keep = Math.max(48, e.photoWindowHours) * HOUR;
   return e.endsAt.getTime() > now - keep;
@@ -57,8 +92,8 @@ export function isVisible(e: EventItem, now = Date.now()): boolean {
 
 export type PhotoStatus = 'upcoming' | 'open' | 'closed';
 
-// 'upcoming' = non è ancora iniziato, 'open' = si può inviare la foto, 'closed' = troppo tardi.
-// La foto si invia dall'inizio dell'evento fino a `photoWindowHours` dopo la fine (di solito 24 ore).
+// 'upcoming' = not yet started, 'open' = photo can be submitted, 'closed' = too late.
+// Photos can be submitted from the start of the event until `photoWindowHours` after the end (usually 24 hours).
 export function photoStatus(e: EventItem, now = Date.now()): PhotoStatus {
   if (now < e.startsAt.getTime()) return 'upcoming';
   if (now > e.endsAt.getTime() + e.photoWindowHours * HOUR) return 'closed';
@@ -70,7 +105,7 @@ export function windowText(hours: number): string {
   return hours % 24 === 0 && hours > 24 ? `${hours / 24} days` : `${hours} hours`;
 }
 
-// Fino a quando si può inviare la foto, per esempio "Fri 27/11, 10 PM".
+// Deadline for submitting a photo, e.g. "Fri 27/11, 10 PM".
 export function photoDeadline(e: EventItem): string {
   const d = new Date(e.endsAt.getTime() + e.photoWindowHours * HOUR);
   return `${shortDate(d)}, ${clock(d)}`;

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Text, View, type TextStyle } from 'react-native';
 
-// Una riga di testo che, se è troppo lunga per starci, scorre da sola avanti e indietro per farsi leggere tutta.
-// Se ci sta, resta ferma.
+// A row of text that, if it's too long to fit, scrolls automatically back and forth to make it all readable.
+// If it fits, it remains still.
 export function Marquee({ text, style, height }: { text: string; style: TextStyle; height: number }) {
   const [box, setBox] = useState(0);
   const [full, setFull] = useState(0);
@@ -27,7 +27,7 @@ export function Marquee({ text, style, height }: { text: string; style: TextStyl
 
   return (
     <View style={{ height, overflow: 'hidden' }} onLayout={(e) => setBox(e.nativeEvent.layout.width)}>
-      {/* Il testo vive in uno spazio molto largo, così non va mai a capo e se ne misura la lunghezza vera. */}
+      {/* The text lives in a very wide space, so it never wraps and its true length is measured. */}
       <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: 1500, transform: [{ translateX: x }] }}>
         <Text style={style} onTextLayout={(e) => setFull(Math.ceil(e.nativeEvent.lines[0]?.width ?? 0))}>
           {text}

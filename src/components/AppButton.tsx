@@ -1,6 +1,6 @@
+import { colors, r, sizes } from '@/theme';
 import { useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text } from 'react-native';
-import { colors, sizes, r } from '@/theme';
 
 type Props = {
   label: string;
@@ -9,10 +9,10 @@ type Props = {
   disabled?: boolean;
 };
 
-// Pulsanti a pillola: primary = 56 px (azione principale), secondary = 48 px (azione secondaria).
+// Pill-shaped buttons: primary = 56 px (main action), secondary = 48 px (secondary action).
 export function AppButton({ label, onPress, variant = 'primary', disabled = false }: Props) {
   const primary = variant === 'primary';
-  // Quando premi, il pulsante si rimpicciolisce appena: il tocco si vede ma senza effetti vistosi.
+  // When pressed, the button slightly shrinks.
   const scale = useRef(new Animated.Value(1)).current;
   const press = (to: number) => Animated.timing(scale, { toValue: to, duration: 90, useNativeDriver: true }).start();
   return (

@@ -1,10 +1,10 @@
+import { colors, r, sizes } from '@/theme';
 import { useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text } from 'react-native';
-import { colors, sizes, r } from '@/theme';
 
 type Props = { label: string; onPress: () => void; accessibilityLabel?: string; tone?: 'add' | 'remove' };
 
-// Pulsante piccolo dentro le card: alto 48 px (area minima di tocco).
+// Small button inside cards: 48 px tall (minimum touch target).
 export function SmallButton({ label, onPress, accessibilityLabel, tone = 'add' }: Props) {
   const add = tone === 'add';
   const scale = useRef(new Animated.Value(1)).current;

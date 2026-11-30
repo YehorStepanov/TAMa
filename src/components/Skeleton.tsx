@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { colors, r, sizes } from '@/theme';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Dimensions } from 'react-native';
-import { colors, sizes, r } from '@/theme';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Dimensions, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-// Segnaposto di caricamento ("skeleton"): ha la forma del contenuto che sta per arrivare, con un'onda
-// lenta da sinistra verso destra (secondo le slide: l'onda piace più dell'effetto pulsante, e lenta meglio che veloce).
+// Loading skeleton placeholder: matches the shape of incoming content with a slow
+// left-to-right wave (a slow wave feels smoother than a fast pulse).
 export function SkeletonBox({ style }: { style?: StyleProp<ViewStyle> }) {
   const [width, setWidth] = useState(0);
   const sweep = useRef(new Animated.Value(0)).current;
@@ -30,7 +29,7 @@ export function SkeletonBox({ style }: { style?: StyleProp<ViewStyle> }) {
 
 const SCREEN_W = Dimensions.get('window').width;
 
-// Come una carta di Discover: grande poster + luogo, titolo e parole chiave.
+// Matches a Discover card: large poster + location, title, and keywords.
 export function PosterSkeleton() {
   return (
     <View style={{ gap: 12, paddingHorizontal: sizes.margin }}>
@@ -42,7 +41,7 @@ export function PosterSkeleton() {
   );
 }
 
-// Come una lista di card: miniatura + due righe.
+// Matches a card list: thumbnail + two lines.
 export function ListSkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <View style={{ gap: sizes.gap, paddingTop: 12 }}>

@@ -1,14 +1,14 @@
+import { r } from '@/theme';
+import { Ionicons } from '@expo/vector-icons';
 import { useRef, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { colors, r } from '@/theme';
 
 export type SwipeAction = { label: string; icon: keyof typeof Ionicons.glyphMap; color: string; onTrigger: () => void };
 
-const REVEAL = 96; // larghezza del pulsante che compare
+const REVEAL = 96; // Width of the revealed action button
 
-// Una riga che si trascina di lato (come nelle app di posta): sotto compare l'azione, e se trascini fino in fondo scatta da sola.
-// `swipeLeft` = azione a destra (si trascina verso sinistra); `swipeRight` = azione a sinistra.
+// A row that slides sideways (like in email apps): the action is revealed below, and if you slide to the end, it triggers automatically.
+// `swipeLeft` = action on the right (slide to the left); `swipeRight` = action on the left.
 export function SwipeRow({ children, swipeLeft, swipeRight }: { children: ReactNode; swipeLeft?: SwipeAction; swipeRight?: SwipeAction }) {
   const x = useRef(new Animated.Value(0)).current;
   const value = useRef(0);
@@ -46,7 +46,7 @@ export function SwipeRow({ children, swipeLeft, swipeRight }: { children: ReactN
         const { swipeLeft: L, swipeRight: R, width: w } = cfg.current;
         const v = value.current;
         if (L && v < -w * 0.5) {
-          // trascinata fino in fondo: l'azione scatta subito
+          // Swiped all the way: trigger the action immediately
           settle(-w, () => {
             L.onTrigger();
             settle(0);

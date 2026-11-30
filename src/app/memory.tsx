@@ -1,7 +1,3 @@
-import { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
 import { AppButton } from '@/components/AppButton';
 import { Screen } from '@/components/Screen';
 import { useEvents } from '@/context/EventsContext';
@@ -11,12 +7,16 @@ import { REACTIONS } from '@/data/reactions';
 import { getEventPhotos } from '@/lib/api';
 import { longDate } from '@/lib/format';
 import { POINTS_PER_REACTION } from '@/lib/stats';
-import { colors, sizes, r } from '@/theme';
+import { colors, r, sizes } from '@/theme';
+import { Ionicons } from '@expo/vector-icons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-// Se hai tante reazioni non ne mostriamo mille: al massimo una manciata di emoji, nelle stesse proporzioni.
+// If there are tons of reactions, only show a handful of emojis—keeping the same proportions.
 const MAX_EMOJI = 16;
 
-// Un tuo ricordo: la foto, la sfida che hai fatto e le reazioni che hai ricevuto.
+// Saved memory: your photo, the challenge you did, and the reactions you got.
 export default function MemoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { allEvents, photoFor, metaFor, pointsFor: eventPoints } = useEvents();
@@ -24,7 +24,7 @@ export default function MemoryScreen() {
   const photo = photoFor(id ?? '');
   const meta = metaFor(id ?? '');
 
-  // Le foto degli altri ci sono solo nelle 24 ore dopo il mio invio: poi il server le cancella e resta solo la mia.
+  // Other attendees' photos are only available for 24h after I upload mine; after that, the server deletes them and only mine remains.
   const fresh = !!photo && Date.now() - new Date(photo.createdAt).getTime() < 24 * 60 * 60 * 1000;
   const [others, setOthers] = useState<Instant[] | null>(null);
   useEffect(() => {

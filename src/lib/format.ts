@@ -33,12 +33,12 @@ export function clock(d: Date): string {
   return `${x.hour}${x.minutes} ${x.mer}`;
 }
 
-// Orario completo: "7–9 PM" se finisce lo stesso giorno, altrimenti "11 AM → Sat 28/11, 10 PM" (evento di più giorni).
+// Complete time: "7–9 PM" if it ends on the same day, otherwise "11 AM → Sat 28/11, 10 PM" (multi-day event).
 export function eventTime(a: Date, b: Date): string {
   return sameDay(a, b) ? timeRange(a, b) : `${clock(a)} → ${shortDate(b)}, ${clock(b)}`;
 }
 
-// "7–9 PM" oppure "9 PM–2 AM".
+// "7–9 PM" or "9 PM–2 AM".
 export function timeRange(a: Date, b: Date): string {
   const x = parts(a);
   const y = parts(b);

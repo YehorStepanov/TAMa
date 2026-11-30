@@ -1,8 +1,8 @@
+import { API_URL, REQUEST_TIMEOUT_MS } from '@/config';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
-import { API_URL, REQUEST_TIMEOUT_MS } from '@/config';
 
-// ---- Tipi delle risposte del server ----
+// ---- Server response types ----
 export type ApiTag = { _id: string; name: string; emoji?: string };
 export type ApiEvent = {
   _id: string;
@@ -17,7 +17,8 @@ export type ApiEvent = {
   lat: number;
   lng: number;
   emoji?: string | null;
-  photo_window_hours?: number; // quante ore dopo la fine si può ancora inviare la foto (se manca: 24)
+  photo_window_hours?: number; // hours after end time during which uploads stay open (defaults to 24)
+  challenges?: unknown;
   status: string;
 };
 export type ApiPhoto = {
@@ -29,7 +30,7 @@ export type ApiPhoto = {
   expires_at: string;
   created_at: string;
   reactions_count?: number;
-  reactions?: Partial<Record<ApiEmoji, number>>; // quante reazioni di ogni tipo (solo sulle mie foto, se il server le manda)
+  reactions?: Partial<Record<ApiEmoji, number>>; // reaction counts by emoji (only returned on my own photos)
 };
 export type ApiEmoji = 'Fire' | 'Laughing' | 'Heart' | 'Surprised' | 'Party_Popper';
 
@@ -41,7 +42,7 @@ export class ApiError extends Error {
   }
 }
 
-// ---- Identificativo del telefono: il server riconosce l'utente dall'header x-device-id ----
+// ---- Device identifier: backend recognizes users via the x-device-id header ----
 let deviceIdPromise: Promise<string> | null = null;
 export function getDeviceId(): Promise<string> {
   if (!deviceIdPromise) {
@@ -76,31 +77,39 @@ async function request<T>(path: string, init: { method?: string; body?: FormData
   }
 }
 
-// ---- Chiamate ----
+// ---- Endpoints ----
 export const getEvents = () => request<{ data: ApiEvent[] }>('/events').then((r) => r.data);
 export const getEventPhotos = (eventId: string) => request<{ data: ApiPhoto[] }>(`/events/${eventId}/photos`).then((r) => r.data);
 export const getMyPhotos = () => request<{ data: ApiPhoto[] }>('/me/photos').then((r) => r.data);
 
-// Il caricamento usa l'invio nativo del telefono (più affidabile di FormData con i file su Android).
-export async function uploadPhoto(eventId: string, uri: string): Promise<ApiPhoto> {
-  const mimeType = /\.png$/i.test(uri) ? 'image/png' : 'image/jpeg';
+// Uses native background upload (more reliable than FormData with local file URIs on Android).
+export async function uploadPhoto(eventId: string, uri: string, kind?: 'image' | 'video'): Promise<ApiPhoto> {
+  const isVideo = kind === 'video' || /\.(mp4|mov|m4v|webm)$/i.test(uri);
+  const mimeType = isVideo
+    ? /\.mov$/i.test(uri)
+      ? 'video/quicktime'
+      : 'video/mp4'
+    : /\.png$/i.test(uri)
+      ? 'image/png'
+      : 'image/jpeg';
+
   let res: FileSystem.FileSystemUploadResult;
   try {
     res = await FileSystem.uploadAsync(`${API_URL}/events/${eventId}/photo`, uri, {
       httpMethod: 'POST',
       uploadType: FileSystem.FileSystemUploadType.MULTIPART,
-      fieldName: 'photo', // il nome del campo che il server si aspetta
+      fieldName: 'photo', // form field name expected by the backend
       mimeType,
       headers: { 'x-device-id': await getDeviceId() },
     });
-  } catch (e) {
+  } catch {
     throw new ApiError(0, "Can't connect right now. Check your internet and try again.");
   }
   let body: { data?: ApiPhoto; message?: string } = {};
   try {
     body = JSON.parse(res.body);
   } catch {
-    // risposta non JSON: uso solo il codice
+    // non-JSON response; rely on status code only
   }
   if (res.status < 200 || res.status >= 300) throw new ApiError(res.status, body.message ?? `Error ${res.status}`);
   return body.data as ApiPhoto;

@@ -1,20 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
-import { Animated, Dimensions, Image, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
 import { SkeletonBox } from '@/components/Skeleton';
 import { useEvents } from '@/context/EventsContext';
 import { fromApiPhoto, type Instant } from '@/data/photos';
 import { REACTIONS } from '@/data/reactions';
 import { getEventPhotos } from '@/lib/api';
 import { colors, r } from '@/theme';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Dimensions, Image, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const SCREEN_W = Dimensions.get('window').width;
-const THRESHOLD = 90; // quanto trascinare per cambiare foto
+const THRESHOLD = 90; // drag distance threshold to switch photos
 
 type Burst = { id: number; emoji: string; x: number };
 
-// Emoji che sale e svanisce sopra la foto.
+// Emoji that rises and fades out above the photo.
 function FloatingEmoji({ emoji, x, onDone }: { emoji: string; x: number; onDone: () => void }) {
   const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -41,7 +41,7 @@ export default function InstantsScreen() {
   const { allEvents, myReaction, react: setReaction } = useEvents();
   const event = allEvents.find((e) => e.id === id);
 
-  // Le foto degli altri partecipanti (la mia non c'è: non posso reagire alla mia).
+  // Other attendees' photos (excluding mine—can't react to my own).
   const [instants, setInstants] = useState<Instant[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
@@ -59,7 +59,7 @@ export default function InstantsScreen() {
   const burstId = useRef(0);
   const last = list.length - 1;
 
-  // La foto segue il dito (pan), si inclina, e la nuova entra con un piccolo "pop" (enter).
+  // The photo follows the finger (pan), tilts, and the new one enters with a small "pop" (enter).
   const pan = useRef(new Animated.Value(0)).current;
   const enter = useRef(new Animated.Value(1)).current;
   const busy = useRef(false);
@@ -91,7 +91,7 @@ export default function InstantsScreen() {
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy),
       onPanResponderMove: (_, g) => {
         const atEdge = (g.dx < 0 && indexRef.current >= lastRef.current) || (g.dx > 0 && indexRef.current <= 0);
-        pan.setValue(atEdge ? g.dx * 0.25 : g.dx); // ai bordi la foto "resiste"
+        pan.setValue(atEdge ? g.dx * 0.25 : g.dx); // rubber-band resistance at the edges
       },
       onPanResponderRelease: (_, g) => {
         if (g.dx < -THRESHOLD) flingRef.current(1);
@@ -105,8 +105,8 @@ export default function InstantsScreen() {
   function react(r: (typeof REACTIONS)[number]) {
     const photo = list[indexRef.current];
     if (!photo) return;
-    if (myReaction(photo.key) === r.api) return; // la stessa reazione non conta una seconda volta
-    // Una sola reazione per persona: se ne scegli un'altra, sostituisce la precedente (e non conta come nuova).
+    if (myReaction(photo.key) === r.api) return; // the same reaction doesn't count twice
+    // Only one reaction per person: choosing another replaces the previous one (and doesn't count as new).
     setReaction(photo.key, r.api);
     const fresh: Burst[] = [0, 1, 2].map(() => ({ id: burstId.current++, emoji: r.emoji, x: 30 + Math.random() * 220 }));
     setBursts((b) => [...b, ...fresh]);
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   photo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: r(30) },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   behind: { backgroundColor: 'rgba(255,255,255,0.14)' },
-  // La foto si vede intera (non ingrandita): resizeMode contain dentro una cornice scura.
+  // Show the full photo uncropped: resizeMode contain inside a dark frame.
   frame: { overflow: 'hidden', borderRadius: r(30), backgroundColor: 'rgba(0,0,0,0.35)' },
   noPhotos: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
   noPhotosText: { color: colors.onPrimary, fontSize: 16, fontWeight: '700', textAlign: 'center', padding: 24 },

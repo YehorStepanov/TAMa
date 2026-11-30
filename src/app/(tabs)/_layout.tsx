@@ -1,8 +1,8 @@
+import { colors } from '@/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '@/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -10,7 +10,7 @@ function tabIcon(active: IconName, inactive: IconName) {
   return ({ color, focused }: { color: ColorValue; focused: boolean }) => <Ionicons name={focused ? active : inactive} size={26} color={color as string} />;
 }
 
-// Barra in basso (zona del pollice): solo My events e Discover. La mappa non c'è: l'indirizzo di un evento apre Google Maps.
+// Bottom tab bar. Tapping an event's address opens Google Maps.
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
 

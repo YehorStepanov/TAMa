@@ -1,7 +1,3 @@
-import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
 import { AddressLink } from '@/components/AddressLink';
 import { AppButton } from '@/components/AppButton';
 import { FadeInView } from '@/components/FadeInView';
@@ -11,18 +7,22 @@ import { useEvents } from '@/context/EventsContext';
 import { DEFAULT_LEVEL, LEVELS, customFor, drawChallenge, pointsFor, type Challenge, type ChallengeType, type Level } from '@/data/challenges';
 import { photoDeadline, photoStatus, windowText } from '@/data/events';
 import { longDate, monthShort, time24 } from '@/lib/format';
-import { colors, sizes, r } from '@/theme';
+import { colors, r, sizes } from '@/theme';
+import { Ionicons } from '@expo/vector-icons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 const MEDIA_LABEL = { photo: 'Photo', video: 'Video', any: 'Photo or video' } as const;
 
-// La scheda dell'evento: poster, informazioni e, sotto, la sfida da fare.
+// Event details: poster, info, and the challenge section below.
 export default function EventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { allEvents, isCompleted, isOnMyPage, addToMyPage, removeFromMyPage } = useEvents();
   const event = allEvents.find((e) => e.id === id);
-  const custom = customFor(event?.title ?? '');
+  const custom = event?.challenges?.length ? event.challenges : customFor(event?.title ?? '');
 
-  // Livello di partenza: medio. Singola o di gruppo: scegli tu (si parte da "solo").
+  // Level of origin: medium. Single or group: choose you (it starts from "solo").
   const [level, setLevel] = useState<Level>(DEFAULT_LEVEL);
   const [type, setType] = useState<ChallengeType>('solo');
   const [challenge, setChallenge] = useState<Challenge>(() => drawChallenge(DEFAULT_LEVEL, 'solo', custom));
@@ -187,7 +187,7 @@ export default function EventScreen() {
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: sizes.margin, paddingTop: 10, paddingBottom: 14, gap: sizes.gap },
-  // Il poster ha un'altezza fissa e il testo scritto sopra: l'immagine non occupa mai tutto lo schermo.
+  // The poster has a fixed height and the text is written on top: the image never occupies the entire screen.
   poster: { height: 250, borderRadius: r(28), overflow: 'hidden', backgroundColor: colors.tint },
   posterImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
   posterEmpty: { alignItems: 'center', justifyContent: 'center' },
