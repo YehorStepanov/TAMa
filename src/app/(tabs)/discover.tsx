@@ -23,15 +23,18 @@ function openEvent(id: string) {
 
 // Discover: main screen. Browse events as swipeable cards or in a list.
 export default function DiscoverScreen() {
-  const { visibleEvents, allEvents, loading, error, refresh, refreshing, isOnMyPage, addToMyPage, removeFromMyPage } = useEvents();
+  const { visibleEvents, allEvents, loading, error, refresh, refreshing, isCompleted, isOnMyPage, addToMyPage, removeFromMyPage } = useEvents();
   const tabSpace = useTabSpace();
   const [mode, setMode] = useState<Mode>('swipe');
   const [skipped, setSkipped] = useState<string[]>([]);
   const [history, setHistory] = useState<Step[]>([]);
   const cardRef = useRef<SwipeCardHandle>(null);
 
-  // The deck: events I haven't added or skipped yet.
-  const deck = visibleEvents.filter((e) => !isOnMyPage(e.id) && !skipped.includes(e.id));
+  // Exclude events where the user has already submitted a photo/video.
+  const availableEvents = visibleEvents.filter((e) => !isCompleted(e.id));
+
+  // The deck: events I haven't added, completed, or skipped yet.
+  const deck = availableEvents.filter((e) => !isOnMyPage(e.id) && !skipped.includes(e.id));
   const current = deck[0];
   const next = deck[1];
   const headerTitle = mode === 'swipe' && current ? eventTimeLabel(current) : 'Discover';
@@ -90,9 +93,9 @@ export default function DiscoverScreen() {
             ) : (
               <View style={styles.done}>
                 <Text style={{ fontSize: 56 }}>🎉</Text>
-                <Text style={styles.doneTitle}>{visibleEvents.length === 0 ? 'Nothing here yet' : "You've seen them all!"}</Text>
+                <Text style={styles.doneTitle}>{availableEvents.length === 0 ? 'Nothing here yet' : "You've seen them all!"}</Text>
                 <Text style={styles.doneText}>
-                  {visibleEvents.length === 0
+                  {availableEvents.length === 0
                     ? 'No events right now. Check back soon.'
                     : 'Changed your mind? Tap the ↩ button to bring back the last one, or switch to List to see everything.'}
                 </Text>
@@ -124,7 +127,7 @@ export default function DiscoverScreen() {
         </>
       ) : (
         <FlatList
-          data={visibleEvents}
+          data={availableEvents}
           keyExtractor={(e) => e.id}
           contentContainerStyle={{ gap: sizes.gap, padding: sizes.margin, paddingTop: 12, paddingBottom: tabSpace }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} tintColor={colors.primary} />}

@@ -47,6 +47,7 @@ export default function MyEventsScreen() {
   const today = new Date();
   const [month, setMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [selected, setSelected] = useState(key(today));
+  const [showCompleted, setShowCompleted] = useState(false);
 
   const now = Date.now();
   const dayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
@@ -58,6 +59,7 @@ export default function MyEventsScreen() {
   const todayList = myEvents.filter((e) => (e.startsAt.getTime() >= dayStart && e.startsAt.getTime() < dayEnd) || (e.startsAt.getTime() <= now && e.endsAt.getTime() >= now));
   const toSend = myEvents.filter((e) => e.endsAt.getTime() < now && !isCompleted(e.id) && photoStatus(e) === 'open' && !todayList.includes(e)).sort((a, b) => b.endsAt.getTime() - a.endsAt.getTime());
   const comingUp = myEvents.filter((e) => e.startsAt.getTime() >= dayEnd);
+  const archivedCompleted = attendedEvents.filter((e) => !todayList.some((t) => t.id === e.id));
   const nothing = todayList.length + toSend.length + comingUp.length === 0;
   const removeAction = (id: string) => ({ label: 'Remove', icon: 'trash-outline' as const, color: colors.danger, onTrigger: () => removeFromMyPage(id) });
 
@@ -136,6 +138,33 @@ export default function MyEventsScreen() {
                 </SwipeRow>
               </FadeInView>
             ))}
+
+            {archivedCompleted.length > 0 && (
+              <View style={{ marginTop: 8, gap: sizes.gap }}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setShowCompleted((v) => !v)}
+                  style={styles.completedToggle}>
+                  <Text style={styles.completedToggleText}>
+                    Completed ({archivedCompleted.length})
+                  </Text>
+                  <Text style={styles.completedToggleText}>{showCompleted ? '▾' : '▸'}</Text>
+                </Pressable>
+
+                {showCompleted &&
+                  archivedCompleted.map((e, i) => (
+                    <FadeInView key={e.id} index={i}>
+                      <EventCard
+                        event={e}
+                        showDay
+                        note="✓ Done · tap to see"
+                        noteTone="done"
+                        onPress={() => openMemory(e.id)}
+                      />
+                    </FadeInView>
+                  ))}
+              </View>
+            )}
           </>
         ) : (
           <>
@@ -210,6 +239,21 @@ const styles = StyleSheet.create({
   empty: { backgroundColor: colors.glass, borderRadius: r(20), borderWidth: 1, borderColor: colors.glassBorder, padding: 18, gap: 4 },
   emptyTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
   emptyText: { fontSize: 17, lineHeight: 24, color: colors.muted },
+  completedToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(255,255,255,0.45)',
+    borderRadius: r(16),
+    paddingHorizontal: 16,
+    minHeight: sizes.minTouch,
+  },
+  completedToggleText: {
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    color: colors.muted,
+  },
   monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   month: { fontSize: 22, fontWeight: '700', color: colors.text },
   arrow: { width: 48, height: 48, borderRadius: r(24), backgroundColor: 'rgba(255,255,255,0.6)', alignItems: 'center', justifyContent: 'center' },

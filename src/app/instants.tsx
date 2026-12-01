@@ -4,13 +4,32 @@ import { fromApiPhoto, type Instant } from '@/data/photos';
 import { REACTIONS } from '@/data/reactions';
 import { getEventPhotos } from '@/lib/api';
 import { colors, r } from '@/theme';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Dimensions, Image, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const SCREEN_W = Dimensions.get('window').width;
 const THRESHOLD = 90; // drag distance threshold to switch photos
+
+let Video: any = null;
+try {
+  Video = require('expo-video');
+} catch {
+  Video = null;
+}
+
+function isVideoMedia(item: Instant & { kind?: string }) {
+  return item.kind === 'video' || /\.(mp4|mov|webm)(\?|$)/i.test(item.full ?? item.thumb ?? '');
+}
+
+function InstantVideo({ uri }: { uri: string }) {
+  const player = Video.useVideoPlayer(uri, (p: { loop: boolean; play: () => void }) => {
+    p.loop = true;
+    p.play();
+  });
+  return <Video.VideoView player={player} style={{ width: '100%', height: '100%' }} contentFit="contain" nativeControls />;
+}
 
 type Burst = { id: number; emoji: string; x: number };
 
@@ -41,30 +60,37 @@ export default function InstantsScreen() {
   const { allEvents, myReaction, react: setReaction } = useEvents();
   const event = allEvents.find((e) => e.id === id);
 
-  // Other attendees' photos (excluding mine—can't react to my own).
+  // Other attendees' photos/videos (excluding mine—can't react to my own).
   const [instants, setInstants] = useState<Instant[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  useEffect(() => {
-    getEventPhotos(id ?? '')
-      .then((list) => setInstants(list.map(fromApiPhoto)))
-      .catch((e) => {
-        setProblem(e instanceof Error ? e.message : "Couldn't load the photos. Go back and try again.");
-        setInstants([]);
-      });
-  }, [id]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      getEventPhotos(id)
+        .then((list) => {
+          setProblem(null);
+          setInstants(list.map(fromApiPhoto));
+        })
+        .catch((e) => {
+          setProblem(e instanceof Error ? e.message : "Couldn't load the photos. Go back and try again.");
+          setInstants([]);
+        });
+    }, [id]),
+  );
   const list = instants ?? [];
 
   const [index, setIndex] = useState(0);
   const [bursts, setBursts] = useState<Burst[]>([]);
   const burstId = useRef(0);
   const last = list.length - 1;
+  const safeIndex = Math.min(index, Math.max(0, last));
 
   // The photo follows the finger (pan), tilts, and the new one enters with a small "pop" (enter).
   const pan = useRef(new Animated.Value(0)).current;
   const enter = useRef(new Animated.Value(1)).current;
   const busy = useRef(false);
   const indexRef = useRef(0);
-  indexRef.current = index;
+  indexRef.current = safeIndex;
   const lastRef = useRef(last);
   lastRef.current = last;
 
@@ -112,8 +138,8 @@ export default function InstantsScreen() {
     setBursts((b) => [...b, ...fresh]);
   }
 
-  const current = list[index];
-  const behind = [list[index + 2], list[index + 1]].filter(Boolean);
+  const current = list[safeIndex];
+  const behind = [list[safeIndex + 2], list[safeIndex + 1]].filter(Boolean);
   const rotations = ['6deg', '-7deg'];
   const rotate = pan.interpolate({ inputRange: [-SCREEN_W, 0, SCREEN_W], outputRange: ['-12deg', '0deg', '12deg'] });
   const dim = pan.interpolate({ inputRange: [-SCREEN_W, 0, SCREEN_W], outputRange: [0.4, 1, 0.4] });
@@ -127,7 +153,7 @@ export default function InstantsScreen() {
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Text style={styles.title}>{event?.title ?? 'Photos'}</Text>
           <Text style={styles.sub}>
-            {list.length > 0 ? `${index + 1} of ${list.length} · ` : ''}gone after 24 hours
+            {list.length > 0 ? `${safeIndex + 1} of ${list.length} · ` : ''}gone after 24 hours
           </Text>
         </View>
         <View style={{ width: 48 }} />
@@ -145,7 +171,15 @@ export default function InstantsScreen() {
             ))}
             <Animated.View style={[styles.photo, { opacity: dim, transform: [{ translateX: pan }, { rotate }, { scale: enter }] }]}>
               <View style={[styles.fill, styles.frame]}>
-                <Image source={{ uri: current.full }} resizeMode="contain" style={{ width: '100%', height: '100%' }} accessibilityLabel="Instant" />
+                {isVideoMedia(current) ? (
+                  Video ? (
+                    <InstantVideo key={current.key} uri={current.full} />
+                  ) : (
+                    <Text style={styles.noPhotosText}>Video preview unavailable</Text>
+                  )
+                ) : (
+                  <Image source={{ uri: current.full }} resizeMode="contain" style={{ width: '100%', height: '100%' }} accessibilityLabel="Instant" />
+                )}
               </View>
             </Animated.View>
           </>
@@ -168,10 +202,10 @@ export default function InstantsScreen() {
       </View>
 
       <View style={styles.nav}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous photo" disabled={index === 0} onPress={() => fling(-1)} style={[styles.pill, index === 0 && styles.pillOff]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous photo" disabled={safeIndex === 0} onPress={() => fling(-1)} style={[styles.pill, safeIndex === 0 && styles.pillOff]}>
           <Text style={styles.pillText}>‹ Back</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next photo" disabled={index >= last} onPress={() => fling(1)} style={[styles.pill, index >= last && styles.pillOff]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next photo" disabled={safeIndex >= last} onPress={() => fling(1)} style={[styles.pill, safeIndex >= last && styles.pillOff]}>
           <Text style={styles.pillText}>Next ›</Text>
         </Pressable>
       </View>
@@ -191,7 +225,7 @@ const styles = StyleSheet.create({
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   behind: { backgroundColor: 'rgba(255,255,255,0.14)' },
   // Show the full photo uncropped: resizeMode contain inside a dark frame.
-  frame: { overflow: 'hidden', borderRadius: r(30), backgroundColor: 'rgba(0,0,0,0.35)' },
+  frame: { overflow: 'hidden', borderRadius: r(30), backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
   noPhotos: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
   noPhotosText: { color: colors.onPrimary, fontSize: 16, fontWeight: '700', textAlign: 'center', padding: 24 },
   reactions: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },

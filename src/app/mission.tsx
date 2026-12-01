@@ -116,7 +116,13 @@ export default function EventScreen() {
           </FadeInView>
         ) : null}
 
-        {!done && (
+        {!done && !saved && (
+          <View style={styles.notice}>
+            <Text style={styles.noticeText}>Add this event to My events first to take part in its challenges.</Text>
+          </View>
+        )}
+
+        {!done && saved && (
           <FadeInView index={3}>
             <Text style={[styles.label, { marginBottom: 8 }]}>YOUR CHALLENGE</Text>
             <Segmented value={level} onChange={changeLevel} options={LEVELS.map((l) => ({ key: l.key, label: l.label, sub: `${l.points} pts` }))} />
@@ -132,7 +138,7 @@ export default function EventScreen() {
           </FadeInView>
         )}
 
-        {status !== 'open' && !done && (
+        {status !== 'open' && !done && saved && (
           <View style={styles.notice}>
             <Text style={styles.noticeText}>
               {status === 'upcoming'
@@ -142,7 +148,7 @@ export default function EventScreen() {
           </View>
         )}
 
-        {!done && (
+        {!done && saved && (
           <FadeInView key={challenge.text} index={0} distance={24}>
             <View style={styles.challenge}>
               <View style={styles.chips}>
@@ -156,7 +162,7 @@ export default function EventScreen() {
           </FadeInView>
         )}
 
-        {status === 'open' && !done && <Text style={styles.deadline}>📷 You can send your photo until {photoDeadline(event)}.</Text>}
+        {status === 'open' && !done && saved && <Text style={styles.deadline}>📷 You can send your photo until {photoDeadline(event)}.</Text>}
 
         {done && (
           <View style={styles.notice}>
@@ -168,6 +174,8 @@ export default function EventScreen() {
       <View style={styles.bottom}>
         {done ? (
           <AppButton label="See the photos" onPress={() => router.push({ pathname: '/instants', params: { id: event.id } })} />
+        ) : !saved ? (
+          <AppButton label="Add to My events" onPress={() => addToMyPage(event.id)} />
         ) : (
           <AppButton
             label="Take the challenge"
