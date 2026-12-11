@@ -31,7 +31,13 @@ export default function DiscoverScreen() {
   const cardRef = useRef<SwipeCardHandle>(null);
 
   // Exclude events where the user has already submitted a photo/video.
-  const availableEvents = visibleEvents.filter((e) => !isCompleted(e.id));
+  const now = Date.now();
+  const UPLOAD_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+  // Exclude completed events and events whose 24h photo upload window has expired.
+  const availableEvents = visibleEvents.filter(
+    (e) => !isCompleted(e.id) && now <= e.endsAt.getTime() + UPLOAD_WINDOW_MS
+  );
 
   // The deck: events I haven't added, completed, or skipped yet.
   const deck = availableEvents.filter((e) => !isOnMyPage(e.id) && !skipped.includes(e.id));
